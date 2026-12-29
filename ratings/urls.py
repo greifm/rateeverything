@@ -27,6 +27,7 @@ urlpatterns = [
         views.set_primary,
         name='set_primary',
     ),
+    path('items/advanced/', views.item_table, name='item_table'),
     path('items/<int:pk>/', views.item_detail, name='item_detail'),
     path('items/<int:pk>/edit/', views.item_edit, name='item_edit'),
     path('items/<int:pk>/delete/', views.item_delete, name='item_delete'),

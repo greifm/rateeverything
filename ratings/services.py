@@ -1072,15 +1072,11 @@ def _primary_category_ids_for_subject(subject):
     return {user_id: category_id for user_id, category_id in selections}
 
 
-def items_by_recent_interaction(items):
-    """Order items by the most recent interaction on each item.
-
-    Interactions include the item being created or edited and any active
-    rating being created or edited. Ties are broken by descending item id.
-    """
+def item_last_activity_map(items):
+    """Map each item id to its latest creation, edit, or active rating time."""
     items = list(items)
     if not items:
-        return []
+        return {}
     rating_activity = dict(
         Rating.objects.filter(
             item__in=items,
@@ -1092,9 +1088,8 @@ def items_by_recent_interaction(items):
         .annotate(last_activity=Max('updated_at'))
         .values_list('item_id', 'last_activity')
     )
-
-    def last_activity(item):
-        return max(
+    return {
+        item.pk: max(
             timestamp
             for timestamp in (
                 item.created_at,
@@ -1103,10 +1098,23 @@ def items_by_recent_interaction(items):
             )
             if timestamp is not None
         )
+        for item in items
+    }
 
+
+def items_by_recent_interaction(items):
+    """Order items by the most recent interaction on each item.
+
+    Interactions include the item being created or edited and any active
+    rating being created or edited. Ties are broken by descending item id.
+    """
+    items = list(items)
+    if not items:
+        return []
+    activity = item_last_activity_map(items)
     return sorted(
         items,
-        key=lambda item: (last_activity(item), item.pk),
+        key=lambda item: (activity[item.pk], item.pk),
         reverse=True,
     )
 

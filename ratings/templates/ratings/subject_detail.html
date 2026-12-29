@@ -33,6 +33,7 @@
 
   <h2>Items</h2>
   <p class="meta">Ordered by the most recent activity (created, edited, or rated).</p>
+  <p class="meta"><a href="{% url 'ratings:item_table' %}?subject={{ subject.slug }}">Open advanced ratings table →</a></p>
   {% if item_rows %}
     <ul class="item-list">
       {% for row in item_rows %}

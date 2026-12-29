@@ -731,6 +731,106 @@ class ProfileViewTests(AppTestCase):
         self.assertContains(response, 'Created list')
 
 
+class AdvancedTableViewTests(AppTestCase):
+    def setUp(self):
+        super().setUp()
+        self.great = services.create_item(
+            self.bob, self.movie, 'Great Film', 'https://example.com/great'
+        )
+        self.cafe_category = services.create_category(
+            self.alice, self.cafe, 'Coffee', weight=1
+        )
+        self.cafe_item = services.create_item(
+            self.alice, self.cafe, 'Good Cafe', 'https://example.com/cafe'
+        )
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        services.create_rating(
+            self.bob,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('40'),
+        )
+        services.create_rating(
+            self.alice,
+            self.great,
+            self.story,
+            self.range_system,
+            Decimal('90'),
+        )
+        services.create_rating(
+            self.alice,
+            self.cafe_item,
+            self.cafe_category,
+            self.range_system,
+            Decimal('50'),
+        )
+
+    def test_anonymous_table_columns_and_sorting(self):
+        url = reverse('ratings:item_table')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        for label in (
+            'Advanced item table',
+            'My rating',
+            'Average',
+            'Difference',
+            'Last activity',
+        ):
+            self.assertContains(response, label)
+        response = self.client.get(url, {'sort': 'average', 'dir': 'desc'})
+        names = [
+            row['item'].name for row in response.context['rows']
+        ]
+        self.assertEqual(names[:2], ['Great Film', 'Jaws 1993'])
+        response = self.client.get(url, {'sort': 'average', 'dir': 'asc'})
+        names = [
+            row['item'].name for row in response.context['rows']
+        ]
+        self.assertEqual(names[0], 'Good Cafe')
+
+    def test_subject_filter(self):
+        response = self.client.get(
+            reverse('ratings:item_table'), {'subject': 'movie'}
+        )
+        self.assertEqual(response.status_code, 200)
+        names = [
+            row['item'].name for row in response.context['rows']
+        ]
+        self.assertEqual(set(names), {'Jaws 1993', 'Great Film'})
+        self.assertNotContains(response, 'Good Cafe')
+
+    def test_authenticated_my_rating_average_and_difference(self):
+        self.client.force_login(self.alice)
+        url = reverse('ratings:item_table')
+        response = self.client.get(url, {'sort': 'my', 'dir': 'desc'})
+        names = [
+            row['item'].name for row in response.context['rows']
+        ]
+        self.assertEqual(names[:2], ['Great Film', 'Jaws 1993'])
+        jaws_row = next(
+            row
+            for row in response.context['rows']
+            if row['item'].pk == self.jaws.pk
+        )
+        self.assertEqual(jaws_row['my_rating'], Decimal('0.8'))
+        self.assertEqual(jaws_row['average'], Decimal('0.6'))
+        self.assertEqual(jaws_row['difference'], Decimal('0.2'))
+        self.assertContains(response, '+20.00%')
+        response = self.client.get(
+            url, {'sort': 'difference', 'dir': 'desc'}
+        )
+        self.assertEqual(
+            response.context['rows'][0]['item'].name, 'Jaws 1993'
+        )
+
+
 class AccountViewTests(AppTestCase):
     def test_registration_creates_user_and_logs_in(self):
         response = self.client.post(

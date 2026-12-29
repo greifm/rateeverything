@@ -399,6 +399,98 @@ def item_detail(request, pk):
     )
 
 
+def item_table(request):
+    subjects = list(
+        Subject.objects.filter(is_deleted=False).order_by('name')
+    )
+    subject_slug = request.GET.get('subject', '').strip()
+    subject_filter = next(
+        (subject for subject in subjects if subject.slug == subject_slug),
+        None,
+    )
+    items = Item.objects.filter(
+        is_deleted=False, subject__is_deleted=False
+    ).select_related('subject')
+    if subject_filter is not None:
+        items = items.filter(subject=subject_filter)
+    item_list = list(items)
+    activity_map = services.item_last_activity_map(item_list)
+    rows = []
+    for item in item_list:
+        summary = services.item_summary(item)
+        average = summary['overall']
+        my_rating = None
+        difference = None
+        if request.user.is_authenticated:
+            my_rating = summary['user_overalls'].get(request.user)
+            if my_rating is not None and average is not None:
+                difference = my_rating - average
+        rows.append(
+            {
+                'item': item,
+                'my_rating': my_rating,
+                'average': average,
+                'difference': difference,
+                'rating_count': summary['rating_count'],
+                'last_activity': activity_map.get(item.pk, item.updated_at),
+            }
+        )
+
+    sort_options = (
+        'item',
+        'subject',
+        'my',
+        'average',
+        'difference',
+        'ratings',
+        'activity',
+    )
+    sort = request.GET.get('sort', 'activity')
+    if sort not in sort_options:
+        sort = 'activity'
+    direction = request.GET.get('dir')
+    if direction not in ('asc', 'desc'):
+        direction = 'asc' if sort in ('item', 'subject') else 'desc'
+
+    def sort_value(row):
+        if sort == 'item':
+            return row['item'].name.casefold()
+        if sort == 'subject':
+            return row['item'].subject.name.casefold()
+        if sort == 'my':
+            return row['my_rating']
+        if sort == 'ratings':
+            return row['rating_count']
+        if sort == 'activity':
+            return row['last_activity']
+        return row[sort]
+
+    with_value = [row for row in rows if sort_value(row) is not None]
+    without_value = [row for row in rows if sort_value(row) is None]
+    with_value.sort(key=sort_value, reverse=(direction == 'desc'))
+    rows = with_value + without_value
+
+    sort_links = {}
+    for key in sort_options:
+        if key == sort:
+            sort_links[key] = 'asc' if direction == 'desc' else 'desc'
+        else:
+            sort_links[key] = 'asc' if key in ('item', 'subject') else 'desc'
+
+    return render(
+        request,
+        'ratings/item_table.html',
+        {
+            'rows': rows,
+            'subjects': subjects,
+            'subject_filter': subject_filter,
+            'sort': sort,
+            'direction': direction,
+            'sort_links': sort_links,
+        },
+    )
+
+
 def item_history(request, pk):
     item = _active_item(pk)
     events = services.public_item_events(item)

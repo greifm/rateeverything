@@ -1,0 +1,46 @@
+{% extends "ratings/base.html" %}
+{% load ratings_tags %}
+{% block title %}Advanced item table · RateEverything{% endblock %}
+{% block content %}
+  <nav class="crumbs"><a href="{% url 'ratings:home' %}">Home</a> / Advanced table</nav>
+  <h1>Advanced item table</h1>
+  <p>Compare your overall rating with the community average. Click a column heading to sort.</p>
+  <p class="meta">
+    Filter:
+    <a href="{% url 'ratings:item_table' %}">All</a>
+    {% for subject in subjects %}
+      · <a href="{% url 'ratings:item_table' %}?subject={{ subject.slug }}">{{ subject.name }}</a>
+    {% endfor %}
+  </p>
+  {% if subject_filter %}<p class="meta">Showing {{ subject_filter.name }} only.</p>{% endif %}
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th><a href="?sort=item&dir={{ sort_links.item }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">Item</a></th>
+        <th><a href="?sort=subject&dir={{ sort_links.subject }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">Subject</a></th>
+        <th><a href="?sort=my&dir={{ sort_links.my }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">My rating</a></th>
+        <th><a href="?sort=average&dir={{ sort_links.average }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">Average</a></th>
+        <th><a href="?sort=difference&dir={{ sort_links.difference }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">Difference</a></th>
+        <th><a href="?sort=ratings&dir={{ sort_links.ratings }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">Ratings</a></th>
+        <th><a href="?sort=activity&dir={{ sort_links.activity }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">Last activity</a></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a></td>
+          <td>{{ row.item.subject.name }}</td>
+          <td>{% if row.my_rating is not None %}{{ row.my_rating|percent }}{% else %}—{% endif %}</td>
+          <td>{% if row.average is not None %}{{ row.average|percent }}{% else %}—{% endif %}</td>
+          <td>{% if row.difference is not None %}{{ row.difference|signed_percent }}{% else %}—{% endif %}</td>
+          <td>{{ row.rating_count }}</td>
+          <td>{{ row.last_activity|date:"Y-m-d H:i" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7">No items yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="meta">My rating is your overall normalised score for the item; Average is the cross-user mean; Difference = my rating − average. Rows with no value sort last.</p>
+{% endblock %}
