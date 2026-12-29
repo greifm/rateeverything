@@ -1036,6 +1036,10 @@ class IncompleteItemTests(AppTestCase):
             'KFC, Perth',
         )
         self.assertEqual(
+            services.format_incomplete_item_name('Runyeh', 'heathridge'),
+            'Runyeh, Heathridge',
+        )
+        self.assertEqual(
             services.format_incomplete_item_name('Lisa Cafe', 'Brunswick'),
             'Lisa Cafe, Brunswick',
         )

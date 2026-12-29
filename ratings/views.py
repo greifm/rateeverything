@@ -93,6 +93,9 @@ def _item_create_context(
     can_create_incomplete = (
         no_results and subject.provider == Subject.Provider.NOMINATIM
     )
+    search_display_name = (
+        services.format_incomplete_item_name(query, suburb) if query else ''
+    )
     return {
         'subject': subject,
         'provider_info': provider_info,
@@ -105,10 +108,9 @@ def _item_create_context(
         'show_suburb': 'suburb' in search_form.fields,
         'no_results': no_results,
         'can_create_incomplete': can_create_incomplete,
+        'search_display_name': search_display_name,
         'suggested_incomplete_name': (
-            services.format_incomplete_item_name(query, suburb)
-            if can_create_incomplete
-            else ''
+            search_display_name if can_create_incomplete else ''
         ),
     }
 

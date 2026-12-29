@@ -67,7 +67,7 @@
       <h2>No results found</h2>
       <p>
         No {{ subject.name|lower }} matches
-        "{{ query }}{% if suburb %}, {{ suburb }}{% endif %}" in
+        "{{ search_display_name }}" in
         {{ provider_info.name|default:subject.external_database_name }}.
       </p>
       <p class="meta">
@@ -83,7 +83,7 @@
       </form>
     </section>
   {% elif no_results %}
-    <p class="callout">No results found for "{{ query }}"{% if suburb %}, {{ suburb }}{% endif %}.</p>
+    <p class="callout">No results found for "{{ search_display_name }}".</p>
   {% elif not query %}
     <p class="meta">
       Enter a search above to find a {{ subject.name|lower }} in

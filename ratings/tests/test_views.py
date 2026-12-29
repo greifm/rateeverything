@@ -1050,6 +1050,17 @@ class ItemSearchViewTests(AppTestCase):
         self.assertEqual(response.status_code, 404)
         self.assertFalse(Item.objects.filter(name='No Such Film').exists())
 
+    def test_cafe_no_results_capitalises_suburb_in_message(self):
+        self.client.force_login(self.alice)
+        with patch('ratings.providers.search_subject', return_value=[]):
+            response = self.client.get(
+                reverse('ratings:item_create', args=['cafe']),
+                {'query': 'Runyeh', 'suburb': 'heathridge'},
+            )
+        self.assertContains(response, 'No cafe matches')
+        self.assertContains(response, 'Runyeh, Heathridge')
+        self.assertNotContains(response, 'Runyeh, heathridge')
+
     @override_settings(TMDB_API_KEY='')
     def test_missing_provider_config_shows_error(self):
         self.client.force_login(self.alice)
