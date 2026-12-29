@@ -1,8 +1,9 @@
 # RateEverything — Requirements
 
-**Status:** Draft v0.3 · 2026-12-29  
-**Changes:** v0.3 records answers to Q7–Q11 from v0.2. Remaining questions use
-stable `OQ-*` IDs in [open-questions.md](open-questions.md).
+**Status:** Draft v0.4 · 2026-12-29  
+**Changes:** v0.4 records answers to OQ-BANDS, OQ-OVERALL, and the versioning
+part of OQ-SYSTEMS. Remaining questions use stable `OQ-*` IDs in
+[open-questions.md](open-questions.md).
 
 ## Product statement
 
@@ -16,10 +17,10 @@ each subject aligns with one public external database.
 | --- | --- |
 | FR-1 | **Items and names.** Any logged-in user can add a movie or cafe using a user-facing name string (e.g. "Jaws 1993", "Lisa Cafe, Brunswick"). Names must be unique; users may append qualifiers to create a distinct item (e.g. "Jaws 1993 Japanese"). Structured suburb/state fields for cafes are descoped for now. |
 | FR-2 | **External alignment.** Each subject aligns with one publicly accessible external database. Each item stores a non-visible reference to its record in that database. |
-| FR-3 | **Categories and primary.** Any logged-in user can create a category for a subject; categories are shared. A category can be flagged primary in the backend, and its score is displayed as the overall score. |
+| FR-3 | **Categories and primary.** Any logged-in user can create a category for a subject; categories are shared. A subject has zero or one primary category, which a user sets and can change. When a primary exists, its score is displayed as the overall score. When none exists, the weighted all-category summary is displayed as the overall. The weighted all-category summary excludes the primary category. |
 | FR-4 | **Category weight.** Each category has a positive integer weight, default 1, maximum 1×10⁹, used when summarising categories. |
-| FR-5 | **Rating systems.** Users create rating systems available to all users and reusable across subjects and categories. Multiple systems can apply to a category; for a given subject-item-category, the current user's last-used system is the default. The owner may edit ranges and descriptions but can never change the maximum after creation. |
-| FR-6 | **Scales.** Any positive maximum is allowed; 100/10/5/3 are encouraged. A system starts at 0.00 and accepts at most two decimal places. It has either described ranges covering 0..max with no gaps (adjacent ranges such as 0–1, 1–4, 4–6), or one description covering 0..max. |
+| FR-5 | **Rating systems and versions.** Users create rating systems available to all users and reusable across subjects and categories. Multiple systems can apply; for a given subject-item-category, the current user's last-used system is the default. The owner may edit ranges and descriptions but can never change the maximum. Each edit produces a displayed version `v{major}.{minor}`: minor for typo fixes, major for range changes and edits over 15 characters. Users default to the latest version but can freeze at a specific version. |
+| FR-6 | **Scales.** Maximum is any positive integer; 100/10/5/3 are encouraged. A system starts at 0.00 and accepts at most two decimal places. Ranges cover 0..max without gaps; a value on a shared boundary belongs to the upper range (e.g. 4.00 falls in 4–6), and the final range includes max. Alternatively, one description covers 0..max. |
 | FR-7 | **Summaries.** Summaries normalise each score as score ÷ maximum and apply category weights. |
 | FR-8 | **Access and accounts.** Anonymous visitors can read all public content; all writes require login. Use standard Django authentication with no email integration initially. Users edit or remove their own content. The only privileged role is the Django superuser. |
 | FR-9 | **User location.** A user's country and optional state are private profile data; the app must not infer location from IP. Cafe suburb selection is descoped for now (see OQ-STATE). |
@@ -55,12 +56,12 @@ free-text reviews/comments, social features, notifications.
   user-facing name.
 - **Category** — the client's "subcategory"; a shared, user-created criterion
   belonging to a subject.
-- **Primary category** — the category flagged in the backend whose score is
-  displayed as the overall score.
+- **Primary category** — the optional category flagged in the backend whose
+  score is displayed as the overall score.
 - **Weight** — a positive integer on a category (default 1, max 1×10⁹) used in
   summaries.
-- **Rating system** — a reusable scale definition: maximum, start 0.00, and
-  described ranges or one description covering 0..max.
+- **Rating system** — a reusable, versioned scale definition: positive integer
+  maximum, start 0.00, and described ranges or one description covering 0..max.
 - **External reference** — the non-visible link from an item to its record in
   the subject's external database.
 - **Rating** — a user's score for an item and its categories.
