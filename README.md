@@ -42,7 +42,9 @@ Product requirements and build assumptions live in
   top lists across all users, per subject, and for each user.
 - A home dashboard with community stats, hottest items and hottest subject by
   active-rating engagement, top 5 items per subject, recently active items, and
-  a recent-changes feed that refreshes automatically.
+  a recent-changes feed that refreshes automatically. The four stat boxes at the
+  bottom of the home page link to a full site summary page at `/summary/`,
+  broken into items, ratings, lists, and users sections.
 - Public profiles with rating/item/list stats, automatic top lists per subject
   (user rating, average, difference), recent ratings, recent activity, and
   their lists.

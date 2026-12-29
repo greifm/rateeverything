@@ -98,6 +98,11 @@ resolve the remaining ambiguities for the first release.
   name. The home page also shows top 5 items per subject (top-rated overall),
   community counts, recently active items, and the 15 most recent public events;
   the recent-changes feed refreshes every 20 seconds.
+- The home page's four count boxes (items, ratings, lists, users) sit at the
+  bottom and link to `/summary/` at the `#items`, `#ratings`, `#lists`, and
+  `#users` anchors. The summary page shows per-subject item/category/rating
+  counts, recent items, top-rated and most-engaged items, latest lists and
+  list-entry totals, and top users by active rating count.
 - Profiles show active public rating, distinct rated-item, and list counts;
   automatic top lists per subject with the user's score, cross-user average,
   rating count, and difference (user score minus average); the user's lists;
