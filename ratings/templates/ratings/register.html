@@ -1,0 +1,14 @@
+{% extends "ratings/base.html" %}
+{% block title %}Register · RateEverything{% endblock %}
+{% block content %}
+  <h1>Create an account</h1>
+  <p class="meta">Usernames are public. No email address is requested or used in this release.</p>
+  <form method="post">
+    {% csrf_token %}
+    {% include "ratings/_form_fields.html" %}
+    <div class="actions">
+      <button class="button" type="submit">Register</button>
+      <a class="button" href="{% url 'login' %}">Log in instead</a>
+    </div>
+  </form>
+{% endblock %}

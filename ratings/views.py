@@ -1,0 +1,809 @@
+from django.contrib import messages
+from django.contrib.auth import get_user_model, login
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Count, Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+
+from . import forms, services
+from .models import (
+    Category,
+    Item,
+    Rating,
+    RatingSystem,
+    RatingSystemVersion,
+    Subject,
+    UserProfile,
+)
+
+User = get_user_model()
+
+
+def _add_service_errors(form, error):
+    if hasattr(error, 'message_dict'):
+        for field, messages_for_field in error.message_dict.items():
+            for message in messages_for_field:
+                if field in form.fields:
+                    form.add_error(field, message)
+                else:
+                    form.add_error(None, message)
+    else:
+        for message in error.messages:
+            form.add_error(None, message)
+
+
+def _active_subject(slug):
+    return get_object_or_404(Subject, slug=slug, is_deleted=False)
+
+
+def _active_item(pk):
+    return get_object_or_404(
+        Item.objects.select_related('subject', 'created_by'),
+        pk=pk,
+        is_deleted=False,
+    )
+
+
+def _active_category(pk):
+    return get_object_or_404(
+        Category.objects.select_related('subject', 'created_by'),
+        pk=pk,
+        is_deleted=False,
+    )
+
+
+def _active_system(pk):
+    return get_object_or_404(
+        RatingSystem.objects.select_related('owner'),
+        pk=pk,
+        is_deleted=False,
+    )
+
+
+def _ensure_editor(user, owner_id):
+    if not (user.is_superuser or user.pk == owner_id):
+        raise PermissionDenied
+
+
+def _safe_next(request, fallback):
+    next_url = request.POST.get('next')
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return next_url
+    return fallback
+
+
+def _band_rows_from_formset(formset):
+    bands = []
+    for band_form in formset:
+        data = getattr(band_form, 'cleaned_data', None)
+        if not data or data.get('DELETE'):
+            continue
+        if (
+            data.get('lower') is None
+            and data.get('upper') is None
+            and not data.get('description')
+        ):
+            continue
+        bands.append(
+            {
+                'lower': data['lower'],
+                'upper': data['upper'],
+                'description': data['description'],
+            }
+        )
+    return bands
+
+
+# ---------------------------------------------------------------------------
+# Home and subjects
+# ---------------------------------------------------------------------------
+
+
+def home(request):
+    subjects = (
+        Subject.objects.filter(is_deleted=False)
+        .annotate(
+            item_count=Count(
+                'items', filter=Q(items__is_deleted=False), distinct=True
+            ),
+            category_count=Count(
+                'categories', filter=Q(categories__is_deleted=False), distinct=True
+            ),
+        )
+        .order_by('name')
+    )
+    recent_items = (
+        Item.objects.filter(is_deleted=False, subject__is_deleted=False)
+        .select_related('subject')
+        .order_by('-created_at')[:8]
+    )
+    return render(
+        request,
+        'ratings/home.html',
+        {'subjects': subjects, 'recent_items': recent_items},
+    )
+
+
+def subject_detail(request, slug):
+    subject = _active_subject(slug)
+    items = list(
+        Item.objects.filter(subject=subject, is_deleted=False).select_related(
+            'created_by'
+        )
+    )
+    item_rows = [
+        {'item': item, 'summary': services.item_summary(item)} for item in items
+    ]
+    categories = list(
+        Category.objects.filter(subject=subject, is_deleted=False).select_related(
+            'created_by'
+        )
+    )
+    category_rows = [
+        {
+            'category': category,
+            'can_edit': request.user.is_authenticated
+            and (
+                category.created_by_id == request.user.pk
+                or request.user.is_superuser
+            ),
+        }
+        for category in categories
+    ]
+    primary_form = None
+    current_primary = None
+    if request.user.is_authenticated:
+        primary_form = forms.PrimaryCategoryForm(
+            subject=subject, user=request.user
+        )
+        current_primary = services.get_primary_category(request.user, subject)
+    return render(
+        request,
+        'ratings/subject_detail.html',
+        {
+            'subject': subject,
+            'item_rows': item_rows,
+            'category_rows': category_rows,
+            'primary_form': primary_form,
+            'current_primary': current_primary,
+        },
+    )
+
+
+@login_required
+@require_POST
+def set_primary(request, slug):
+    subject = _active_subject(slug)
+    form = forms.PrimaryCategoryForm(
+        request.POST, subject=subject, user=request.user
+    )
+    if form.is_valid():
+        try:
+            services.set_primary_category(
+                request.user, subject, form.cleaned_data['category']
+            )
+            messages.success(request, 'Primary category updated.')
+        except ValidationError as error:
+            for message in error.messages:
+                messages.error(request, message)
+    else:
+        messages.error(request, 'Choose an active category for this subject.')
+    return redirect(
+        _safe_next(
+            request, reverse('ratings:subject_detail', kwargs={'slug': slug})
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
+# Items
+# ---------------------------------------------------------------------------
+
+
+def item_detail(request, pk):
+    item = _active_item(pk)
+    categories = list(
+        Category.objects.filter(subject=item.subject, is_deleted=False)
+        .select_related('created_by')
+        .order_by('name', 'pk')
+    )
+    ratings = services.active_ratings_for_item(item)
+    summary = services.item_summary(item)
+
+    user_ratings = {}
+    if request.user.is_authenticated:
+        for rating in ratings:
+            if rating.user_id == request.user.pk:
+                user_ratings[rating.category_id] = rating
+
+    category_rows = []
+    for category in categories:
+        category_summary = summary['category_summaries'].get(
+            category.pk, {'average': None, 'count': 0}
+        )
+        category_rows.append(
+            {
+                'category': category,
+                'average': category_summary['average'],
+                'count': category_summary['count'],
+                'user_rating': user_ratings.get(category.pk),
+                'can_edit_category': request.user.is_authenticated
+                and (
+                    category.created_by_id == request.user.pk
+                    or request.user.is_superuser
+                ),
+            }
+        )
+
+    rating_rows = [
+        {
+            'rating': rating,
+            'can_edit': request.user.is_authenticated
+            and (rating.user_id == request.user.pk or request.user.is_superuser),
+        }
+        for rating in ratings
+    ]
+    user_overall_rows = [
+        {'user': user, 'overall': overall}
+        for user, overall in summary['user_overalls'].items()
+    ]
+    user_overall_rows.sort(key=lambda row: row['overall'], reverse=True)
+
+    primary_form = None
+    current_primary = None
+    if request.user.is_authenticated:
+        primary_form = forms.PrimaryCategoryForm(
+            subject=item.subject, user=request.user
+        )
+        current_primary = services.get_primary_category(request.user, item.subject)
+
+    return render(
+        request,
+        'ratings/item_detail.html',
+        {
+            'item': item,
+            'category_rows': category_rows,
+            'rating_rows': rating_rows,
+            'summary': summary,
+            'user_overall_rows': user_overall_rows,
+            'primary_form': primary_form,
+            'current_primary': current_primary,
+            'can_edit_item': request.user.is_authenticated
+            and (
+                item.created_by_id == request.user.pk or request.user.is_superuser
+            ),
+        },
+    )
+
+
+def item_history(request, pk):
+    item = _active_item(pk)
+    events = services.public_item_events(item)
+    return render(
+        request,
+        'ratings/item_history.html',
+        {'item': item, 'events': events},
+    )
+
+
+@login_required
+def item_create(request, slug):
+    subject = _active_subject(slug)
+    form = forms.ItemForm(request.POST or None, subject=subject)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            item = services.create_item(
+                request.user,
+                subject,
+                form.cleaned_data['name'],
+                form.cleaned_data['external_url'],
+            )
+        except ValidationError as error:
+            _add_service_errors(form, error)
+        else:
+            messages.success(request, 'Item added.')
+            return redirect(item)
+    return render(
+        request,
+        'ratings/item_form.html',
+        {'form': form, 'subject': subject, 'item': None},
+    )
+
+
+@login_required
+def item_edit(request, pk):
+    item = _active_item(pk)
+    _ensure_editor(request.user, item.created_by_id)
+    form = forms.ItemForm(request.POST or None, instance=item, subject=item.subject)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            services.update_item(
+                request.user,
+                item,
+                form.cleaned_data['name'],
+                form.cleaned_data['external_url'],
+            )
+        except ValidationError as error:
+            _add_service_errors(form, error)
+        else:
+            messages.success(request, 'Item updated.')
+            return redirect(item)
+    return render(
+        request,
+        'ratings/item_form.html',
+        {'form': form, 'subject': item.subject, 'item': item},
+    )
+
+
+@login_required
+@require_POST
+def item_delete(request, pk):
+    item = _active_item(pk)
+    services.soft_delete_item(request.user, item)
+    messages.success(request, 'Item deleted.')
+    return redirect(
+        'ratings:subject_detail', slug=item.subject.slug
+    )
+
+
+# ---------------------------------------------------------------------------
+# Categories
+# ---------------------------------------------------------------------------
+
+
+@login_required
+def category_create(request, slug):
+    subject = _active_subject(slug)
+    form = forms.CategoryForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            category = services.create_category(
+                request.user,
+                subject,
+                form.cleaned_data['name'],
+                form.cleaned_data['weight'],
+                form.cleaned_data['description'],
+            )
+        except ValidationError as error:
+            _add_service_errors(form, error)
+        else:
+            messages.success(request, 'Category created.')
+            return redirect(
+                f"{reverse('ratings:subject_detail', kwargs={'slug': slug})}"
+                f"#category-{category.pk}"
+            )
+    return render(
+        request,
+        'ratings/category_form.html',
+        {'form': form, 'subject': subject, 'category': None},
+    )
+
+
+@login_required
+def category_edit(request, pk):
+    category = _active_category(pk)
+    _ensure_editor(request.user, category.created_by_id)
+    form = forms.CategoryForm(request.POST or None, instance=category)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            services.update_category(
+                request.user,
+                category,
+                form.cleaned_data['name'],
+                form.cleaned_data['weight'],
+                form.cleaned_data['description'],
+            )
+        except ValidationError as error:
+            _add_service_errors(form, error)
+        else:
+            messages.success(request, 'Category updated.')
+            return redirect(
+                f"{reverse('ratings:subject_detail', kwargs={'slug': category.subject.slug})}"
+                f"#category-{category.pk}"
+            )
+    return render(
+        request,
+        'ratings/category_form.html',
+        {'form': form, 'subject': category.subject, 'category': category},
+    )
+
+
+@login_required
+@require_POST
+def category_delete(request, pk):
+    category = _active_category(pk)
+    services.soft_delete_category(request.user, category)
+    messages.success(request, 'Category deleted.')
+    return redirect('ratings:subject_detail', slug=category.subject.slug)
+
+
+@login_required
+@require_POST
+def category_copy(request, pk):
+    category = _active_category(pk)
+    try:
+        copied = services.copy_category(request.user, category)
+    except ValidationError as error:
+        for message in error.messages:
+            messages.error(request, message)
+    else:
+        messages.success(request, 'Category copied.')
+        return redirect(
+            f"{reverse('ratings:subject_detail', kwargs={'slug': category.subject.slug})}"
+            f"#category-{copied.pk}"
+        )
+    return redirect('ratings:subject_detail', slug=category.subject.slug)
+
+
+# ---------------------------------------------------------------------------
+# Rating systems
+# ---------------------------------------------------------------------------
+
+
+def rating_system_list(request):
+    systems = list(
+        RatingSystem.objects.filter(is_deleted=False)
+        .select_related('owner')
+        .order_by('name', 'pk')
+    )
+    rows = [
+        {
+            'system': system,
+            'version': system.current_version,
+            'can_edit': request.user.is_authenticated
+            and (system.owner_id == request.user.pk or request.user.is_superuser),
+        }
+        for system in systems
+    ]
+    return render(
+        request,
+        'ratings/rating_system_list.html',
+        {'rows': rows},
+    )
+
+
+def rating_system_detail(request, pk):
+    system = _active_system(pk)
+    versions = list(
+        system.versions.filter(is_deleted=False)
+        .prefetch_related('bands')
+        .order_by('-major', '-minor')
+    )
+    events = services.public_system_events(system)
+    return render(
+        request,
+        'ratings/rating_system_detail.html',
+        {
+            'system': system,
+            'versions': versions,
+            'events': events,
+            'can_edit': request.user.is_authenticated
+            and (
+                system.owner_id == request.user.pk or request.user.is_superuser
+            ),
+        },
+    )
+
+
+def _rating_system_form_initial(system):
+    if system is None:
+        return []
+    current = system.current_version
+    if current is None or current.kind != RatingSystemVersion.Kind.RANGES:
+        return []
+    return [
+        {
+            'lower': band.lower,
+            'upper': band.upper,
+            'description': band.description,
+        }
+        for band in current.bands.order_by('lower', 'pk')
+    ]
+
+
+@login_required
+def rating_system_create(request):
+    if request.method == 'POST':
+        form = forms.RatingSystemForm(request.POST)
+        formset = forms.BandFormSet(request.POST, prefix='bands')
+        show_bands = request.POST.get('kind') == RatingSystemVersion.Kind.RANGES
+        if show_bands and not formset.is_valid():
+            formset_valid = False
+        else:
+            formset_valid = True
+        if form.is_valid() and formset_valid:
+            kind = form.cleaned_data['kind']
+            bands = _band_rows_from_formset(formset) if show_bands else []
+            try:
+                system = services.create_rating_system(
+                    request.user,
+                    form.cleaned_data['name'],
+                    form.cleaned_data['max_value'],
+                    kind,
+                    form.cleaned_data['description'],
+                    bands,
+                )
+            except ValidationError as error:
+                _add_service_errors(form, error)
+            else:
+                messages.success(request, 'Rating system created.')
+                return redirect(system)
+    else:
+        form = forms.RatingSystemForm()
+        formset = forms.BandFormSet(prefix='bands')
+        show_bands = (
+            form.initial.get('kind', RatingSystemVersion.Kind.RANGES)
+            == RatingSystemVersion.Kind.RANGES
+        )
+    return render(
+        request,
+        'ratings/rating_system_form.html',
+        {
+            'form': form,
+            'formset': formset,
+            'system': None,
+            'show_bands': show_bands,
+        },
+    )
+
+
+@login_required
+def rating_system_edit(request, pk):
+    system = _active_system(pk)
+    _ensure_editor(request.user, system.owner_id)
+    if request.method == 'POST':
+        form = forms.RatingSystemForm(request.POST, instance=system)
+        formset = forms.BandFormSet(request.POST, prefix='bands')
+        show_bands = request.POST.get('kind') == RatingSystemVersion.Kind.RANGES
+        if show_bands and not formset.is_valid():
+            formset_valid = False
+        else:
+            formset_valid = True
+        if form.is_valid() and formset_valid:
+            kind = form.cleaned_data['kind']
+            bands = _band_rows_from_formset(formset) if show_bands else []
+            try:
+                services.update_rating_system(
+                    request.user,
+                    system,
+                    form.cleaned_data['name'],
+                    kind,
+                    form.cleaned_data['description'],
+                    bands,
+                )
+            except ValidationError as error:
+                _add_service_errors(form, error)
+            else:
+                messages.success(request, 'Rating system updated.')
+                return redirect(system)
+    else:
+        form = forms.RatingSystemForm(instance=system)
+        formset = forms.BandFormSet(
+            prefix='bands', initial=_rating_system_form_initial(system)
+        )
+        show_bands = (
+            form.initial.get('kind', RatingSystemVersion.Kind.RANGES)
+            == RatingSystemVersion.Kind.RANGES
+        )
+    return render(
+        request,
+        'ratings/rating_system_form.html',
+        {
+            'form': form,
+            'formset': formset,
+            'system': system,
+            'show_bands': show_bands,
+        },
+    )
+
+
+@login_required
+@require_POST
+def rating_system_delete(request, pk):
+    system = _active_system(pk)
+    services.soft_delete_rating_system(request.user, system)
+    messages.success(request, 'Rating system deleted.')
+    return redirect('ratings:rating_system_list')
+
+
+@login_required
+@require_POST
+def rating_system_copy(request, pk):
+    system = _active_system(pk)
+    try:
+        copied = services.copy_rating_system(request.user, system)
+    except ValidationError as error:
+        for message in error.messages:
+            messages.error(request, message)
+        return redirect(system)
+    messages.success(request, 'Rating system copied.')
+    return redirect(copied)
+
+
+# ---------------------------------------------------------------------------
+# Ratings
+# ---------------------------------------------------------------------------
+
+
+@login_required
+def rate_item(request, item_pk, category_pk):
+    item = _active_item(item_pk)
+    category = get_object_or_404(
+        Category,
+        pk=category_pk,
+        is_deleted=False,
+        subject=item.subject,
+    )
+    existing = Rating.objects.filter(
+        user=request.user, item=item, category=category, is_deleted=False
+    ).first()
+    if existing is not None:
+        messages.info(request, 'Edit your existing rating below.')
+        return redirect('ratings:rating_edit', pk=existing.pk)
+
+    initial_system = services.last_used_system_for(request.user, item, category)
+    form = forms.RatingForm(
+        request.POST or None,
+        user=request.user,
+        item=item,
+        category=category,
+        initial_system=initial_system,
+    )
+    if request.method == 'POST' and form.is_valid():
+        try:
+            services.create_rating(
+                request.user,
+                item,
+                category,
+                form.cleaned_data['rating_system'],
+                form.cleaned_data['score'],
+                form.cleaned_data['frozen_version'],
+            )
+        except ValidationError as error:
+            _add_service_errors(form, error)
+        else:
+            messages.success(request, 'Rating saved.')
+            return redirect(item)
+    return render(
+        request,
+        'ratings/rating_form.html',
+        {
+            'form': form,
+            'item': item,
+            'category': category,
+            'rating': None,
+            'has_systems': RatingSystem.objects.filter(is_deleted=False).exists(),
+            'system_versions': form.system_versions_map(),
+        },
+    )
+
+
+@login_required
+def rating_edit(request, pk):
+    rating = get_object_or_404(
+        Rating.objects.select_related(
+            'user', 'item', 'item__subject', 'category', 'rating_system', 'frozen_version'
+        ),
+        pk=pk,
+        is_deleted=False,
+    )
+    if rating.item.is_deleted or rating.category.is_deleted:
+        raise Http404
+    _ensure_editor(request.user, rating.user_id)
+    initial = {'score': rating.score}
+    form = forms.RatingForm(
+        request.POST or None,
+        user=request.user,
+        item=rating.item,
+        category=rating.category,
+        initial_system=rating.rating_system,
+        initial_version=rating.frozen_version if rating.is_frozen else None,
+        initial=initial,
+    )
+    if request.method == 'POST' and form.is_valid():
+        try:
+            services.update_rating(
+                request.user,
+                rating,
+                form.cleaned_data['rating_system'],
+                form.cleaned_data['score'],
+                form.cleaned_data['frozen_version'],
+            )
+        except ValidationError as error:
+            _add_service_errors(form, error)
+        else:
+            messages.success(request, 'Rating updated.')
+            return redirect(rating.item)
+    return render(
+        request,
+        'ratings/rating_form.html',
+        {
+            'form': form,
+            'item': rating.item,
+            'category': rating.category,
+            'rating': rating,
+            'has_systems': RatingSystem.objects.filter(is_deleted=False).exists(),
+            'system_versions': form.system_versions_map(),
+        },
+    )
+
+
+@login_required
+@require_POST
+def rating_delete(request, pk):
+    rating = get_object_or_404(
+        Rating.objects.select_related('item', 'category', 'user'),
+        pk=pk,
+        is_deleted=False,
+    )
+    item = rating.item
+    services.soft_delete_rating(request.user, rating)
+    messages.success(request, 'Rating deleted.')
+    return redirect(item)
+
+
+# ---------------------------------------------------------------------------
+# Users and accounts
+# ---------------------------------------------------------------------------
+
+
+def user_public(request, username):
+    user = get_object_or_404(User, username=username, is_active=True)
+    ratings = list(
+        Rating.objects.filter(
+            user=user,
+            is_deleted=False,
+            item__is_deleted=False,
+            category__is_deleted=False,
+            rating_system__is_deleted=False,
+        )
+        .select_related('item', 'item__subject', 'category', 'rating_system')
+        .order_by('-updated_at')[:50]
+    )
+    return render(
+        request,
+        'ratings/user_public.html',
+        {'profile_user': user, 'ratings': ratings},
+    )
+
+
+def user_history(request, username):
+    user = get_object_or_404(User, username=username)
+    events = services.public_user_events(user)
+    return render(
+        request,
+        'ratings/user_history.html',
+        {'profile_user': user, 'events': events},
+    )
+
+
+def register(request):
+    if request.method == 'POST':
+        form = forms.RegistrationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            messages.success(request, 'Welcome to RateEverything.')
+            return redirect('ratings:home')
+    else:
+        form = forms.RegistrationForm()
+    return render(request, 'ratings/register.html', {'form': form})
+
+
+@login_required
+def profile_edit(request):
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    form = forms.ProfileForm(request.POST or None, instance=profile)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Profile updated.')
+        return redirect('ratings:profile_edit')
+    return render(request, 'ratings/profile_edit.html', {'form': form})

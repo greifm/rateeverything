@@ -1,0 +1,18 @@
+{% if events %}
+  <ul class="history-list">
+    {% for event in events %}
+      <li>
+        <div class="history-meta">
+          <span class="badge">{{ event.get_action_display }}</span>
+          <span class="meta">{{ event.created_at|date:"Y-m-d H:i" }}</span>
+          {% if event.actor %}
+            · <a href="{% url 'ratings:user_public' event.actor.username %}">{{ event.actor.username }}</a>
+          {% endif %}
+        </div>
+        <div>{{ event.summary }}</div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="meta">No public history yet.</p>
+{% endif %}

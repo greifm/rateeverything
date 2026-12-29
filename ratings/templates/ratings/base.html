@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}RateEverything{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'ratings/style.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="{% url 'ratings:home' %}">RateEverything</a>
+      <nav class="nav">
+        <a href="{% url 'ratings:rating_system_list' %}">Rating systems</a>
+        {% if user.is_authenticated %}
+          <a href="{% url 'ratings:user_public' user.username %}">{{ user.username }}</a>
+          <a href="{% url 'ratings:profile_edit' %}">Profile</a>
+          <form method="post" action="{% url 'logout' %}" class="inline">
+            {% csrf_token %}
+            <button type="submit" class="link-button">Log out</button>
+          </form>
+        {% else %}
+          <a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a>
+          <a href="{% url 'ratings:register' %}">Register</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li class="message {{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">RateEverything · public ratings, shared categories, versioned systems.</div>
+  </footer>
+</body>
+</html>

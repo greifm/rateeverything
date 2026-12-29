@@ -1,0 +1,9 @@
+{% extends "ratings/base.html" %}
+{% block title %}{{ profile_user.username }} history · RateEverything{% endblock %}
+{% block content %}
+  <nav class="crumbs"><a href="{% url 'ratings:user_public' profile_user.username %}">{{ profile_user.username }}</a> / History</nav>
+  <h1>{{ profile_user.username }} · Public history</h1>
+  <p class="meta">Changes to public content made by this user. Deleted content and administrative events are hidden.</p>
+  {% include "ratings/_history.html" with events=events %}
+  <p><a class="button" href="{% url 'ratings:user_public' profile_user.username %}">Back to profile</a></p>
+{% endblock %}

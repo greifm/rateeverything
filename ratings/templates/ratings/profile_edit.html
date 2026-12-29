@@ -1,0 +1,14 @@
+{% extends "ratings/base.html" %}
+{% block title %}Your profile · RateEverything{% endblock %}
+{% block content %}
+  <h1>Your profile</h1>
+  <p class="meta">Country and state are private. They are never displayed on your public profile or in public history, and are not inferred from your IP address.</p>
+  <form method="post">
+    {% csrf_token %}
+    {% include "ratings/_form_fields.html" %}
+    <div class="actions">
+      <button class="button" type="submit">Save profile</button>
+      <a class="button" href="{% url 'ratings:user_public' user.username %}">View public profile</a>
+    </div>
+  </form>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "ratings/base.html" %}
+{% block title %}{% if item %}Edit {{ item.name }}{% else %}Add an item{% endif %} · RateEverything{% endblock %}
+{% block content %}
+  <nav class="crumbs"><a href="{% url 'ratings:subject_detail' subject.slug %}">{{ subject.name }}</a> / {% if item %}{{ item.name }}{% else %}New item{% endif %}</nav>
+  <h1>{% if item %}Edit item{% else %}Add an item{% endif %}</h1>
+  <p class="meta">This item belongs to {{ subject.name }}. Its name must be unique for the subject.</p>
+  <form method="post">
+    {% csrf_token %}
+    {% include "ratings/_form_fields.html" %}
+    <div class="actions">
+      <button class="button" type="submit">Save item</button>
+      {% if item %}
+        <a class="button" href="{{ item.get_absolute_url }}">Cancel</a>
+      {% else %}
+        <a class="button" href="{{ subject.get_absolute_url }}">Cancel</a>
+      {% endif %}
+    </div>
+  </form>
+{% endblock %}

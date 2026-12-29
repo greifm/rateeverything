@@ -1,0 +1,42 @@
+{% extends "ratings/base.html" %}
+{% block title %}RateEverything{% endblock %}
+{% block content %}
+  <section class="hero">
+    <h1>Rate everything, together.</h1>
+    <p>Browse the things people rate, create shared categories and versioned rating systems, and keep a public history of every change.</p>
+  </section>
+
+  <h2>Subjects</h2>
+  <div class="grid">
+    {% for subject in subjects %}
+      <article class="card">
+        <h3><a href="{{ subject.get_absolute_url }}">{{ subject.name }}</a></h3>
+        <p>{{ subject.description|default:"A subject ready for items, categories, and ratings." }}</p>
+        <p class="meta">{{ subject.item_count }} item{{ subject.item_count|pluralize }} · {{ subject.category_count }} categor{{ subject.category_count|pluralize:"y,ies" }}</p>
+        {% if subject.external_database_url %}
+          <p class="meta">Aligned with <a href="{{ subject.external_database_url }}" target="_blank" rel="noopener noreferrer">{{ subject.external_database_name }}</a></p>
+        {% else %}
+          <p class="meta">Aligned with {{ subject.external_database_name }}</p>
+        {% endif %}
+      </article>
+    {% empty %}
+      <p>No subjects are available yet.</p>
+    {% endfor %}
+  </div>
+
+  {% if recent_items %}
+    <h2>Recently added items</h2>
+    <ul class="item-list">
+      {% for item in recent_items %}
+        <li>
+          <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+          <span class="meta">in {{ item.subject.name }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if not user.is_authenticated %}
+    <p class="meta">New here? <a href="{% url 'ratings:register' %}">Create an account</a> to add items, categories, rating systems, and ratings.</p>
+  {% endif %}
+{% endblock %}

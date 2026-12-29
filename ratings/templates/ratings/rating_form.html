@@ -1,0 +1,69 @@
+{% extends "ratings/base.html" %}
+{% block title %}{% if rating %}Edit rating{% else %}Rate {{ category.name }}{% endif %} · RateEverything{% endblock %}
+{% block content %}
+  <nav class="crumbs">
+    <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+    / {% if rating %}Edit rating{% else %}Rate {{ category.name }}{% endif %}
+  </nav>
+  <h1>{% if rating %}Edit your rating{% else %}Rate {{ category.name }}{% endif %}</h1>
+  <p class="meta">
+    Item: <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+    · Category: <strong>{{ category.name }}</strong>
+    · Subject: {{ item.subject.name }}
+  </p>
+
+  {% if has_systems %}
+    <form method="post">
+      {% csrf_token %}
+      {% include "ratings/_form_fields.html" %}
+      <p class="help">"Latest version" follows every future update to the rating system. Choose "Freeze to ..." to keep this rating on a specific version.</p>
+      <div class="actions">
+        <button class="button" type="submit">Save rating</button>
+        <a class="button" href="{{ item.get_absolute_url }}">Cancel</a>
+      </div>
+    </form>
+
+    {% if rating %}
+      <form method="post" action="{% url 'ratings:rating_delete' rating.pk %}" onsubmit="return confirm('Delete this rating? It will be hidden until a superuser restores it.');">
+        {% csrf_token %}
+        <button class="button danger" type="submit">Delete rating</button>
+      </form>
+    {% endif %}
+
+    {{ system_versions|json_script:"system-versions" }}
+    <script>
+      (function () {
+        const data = JSON.parse(document.getElementById("system-versions").textContent);
+        const systemSelect = document.getElementById("id_rating_system");
+        const versionSelect = document.getElementById("id_version");
+        if (!systemSelect || !versionSelect) return;
+        function refreshVersions() {
+          const versions = data[systemSelect.value] || [];
+          const current = versionSelect.value;
+          versionSelect.innerHTML = "";
+          const latest = document.createElement("option");
+          latest.value = "";
+          latest.textContent = "Latest version";
+          versionSelect.appendChild(latest);
+          versions.forEach(function (version) {
+            const option = document.createElement("option");
+            option.value = version.id;
+            option.textContent = "Freeze to " + version.label;
+            versionSelect.appendChild(option);
+          });
+          const stillThere = Array.from(versionSelect.options).some(function (option) {
+            return option.value === current;
+          });
+          versionSelect.value = stillThere ? current : "";
+        }
+        systemSelect.addEventListener("change", refreshVersions);
+      })();
+    </script>
+  {% else %}
+    <p class="callout">
+      No rating systems exist yet.
+      <a href="{% url 'ratings:rating_system_create' %}">Create a rating system</a> before rating this category.
+    </p>
+    <p><a class="button" href="{{ item.get_absolute_url }}">Back to item</a></p>
+  {% endif %}
+{% endblock %}

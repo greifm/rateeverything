@@ -1,0 +1,66 @@
+{% extends "ratings/base.html" %}
+{% block title %}{{ system.name }} · RateEverything{% endblock %}
+{% block content %}
+  <nav class="crumbs"><a href="{% url 'ratings:rating_system_list' %}">Rating systems</a> / {{ system.name }}</nav>
+  <h1>{{ system.name }} <span class="badge">max {{ system.max_value }}</span></h1>
+  <p class="meta">
+    Owned by <a href="{% url 'ratings:user_public' system.owner.username %}">{{ system.owner.username }}</a>
+    {% if system.current_version %} · current version {{ system.current_version.label }}{% endif %}
+  </p>
+  {% if system.copied_from_username %}
+    <p class="attribution">Reimplemented from {{ system.copied_from_username }}</p>
+  {% endif %}
+
+  <div class="actions">
+    {% if can_edit %}
+      <a class="button" href="{% url 'ratings:rating_system_edit' system.pk %}">Edit</a>
+      <form method="post" action="{% url 'ratings:rating_system_delete' system.pk %}" onsubmit="return confirm('Delete this rating system? Every user with active ratings on it receives their own copy.');">
+        {% csrf_token %}
+        <button class="button danger" type="submit">Delete</button>
+      </form>
+    {% endif %}
+    {% if user.is_authenticated %}
+      <form method="post" action="{% url 'ratings:rating_system_copy' system.pk %}">
+        {% csrf_token %}
+        <button class="button" type="submit">Copy rating system</button>
+      </form>
+    {% else %}
+      <p class="meta"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a> to copy or use this system.</p>
+    {% endif %}
+  </div>
+
+  <h2>Versions</h2>
+  {% for version in versions %}
+    <section class="panel" id="version-{{ version.pk }}">
+      <h3>
+        {{ version.label }}
+        {% if forloop.first %}<span class="badge">latest</span>{% endif %}
+      </h3>
+      <p class="meta">{{ version.get_kind_display }} · created {{ version.created_at|date:"Y-m-d H:i" }} by {{ version.created_by.username }}</p>
+      {% if version.kind == "description" %}
+        <p>{{ version.description }}</p>
+      {% else %}
+        <table class="table">
+          <thead><tr><th>From</th><th>To</th><th>Description</th></tr></thead>
+          <tbody>
+            {% for band in version.bands.all %}
+              <tr>
+                <td>{{ band.lower }}</td>
+                <td>{{ band.upper }}</td>
+                <td>{{ band.description }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="3">No ranges recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    </section>
+  {% empty %}
+    <p class="meta">No versions yet.</p>
+  {% endfor %}
+
+  <h2>Public history</h2>
+  {% include "ratings/_history.html" with events=events %}
+  <p><a class="button" href="{% url 'ratings:rating_system_list' %}">Back to rating systems</a></p>
+{% endblock %}

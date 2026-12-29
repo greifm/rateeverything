@@ -1,0 +1,33 @@
+{% extends "ratings/base.html" %}
+{% load ratings_tags %}
+{% block title %}{{ profile_user.username }} · RateEverything{% endblock %}
+{% block content %}
+  <h1>{{ profile_user.username }}</h1>
+  <p class="meta"><a href="{% url 'ratings:user_history' profile_user.username %}">Public history</a></p>
+  <p class="meta">Only the username is shown. Personal details and private profile data never appear here.</p>
+
+  <h2>Public ratings</h2>
+  {% if ratings %}
+    <ul class="rating-list">
+      {% for rating in ratings %}
+        <li>
+          <a href="{{ rating.item.get_absolute_url }}">{{ rating.item.name }}</a>
+          <span class="meta">({{ rating.item.subject.name }})</span>
+          · <strong>{{ rating.category.name }}</strong>:
+          <strong>{{ rating.score }}/{{ rating.max_value }}</strong>
+          <span class="meta">({{ rating.normalised_score|percent }})</span>
+          <br>
+          <span class="meta">
+            <a href="{% url 'ratings:rating_system_detail' rating.rating_system.pk %}">{{ rating.rating_system.name }}</a>
+            {% with version=rating.used_version %}
+              {% if version %} · {{ version.label }}{% endif %}
+            {% endwith %}
+            {% if rating.is_frozen %} · frozen{% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="meta">No public ratings yet.</p>
+  {% endif %}
+{% endblock %}

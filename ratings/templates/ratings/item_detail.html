@@ -1,0 +1,191 @@
+{% extends "ratings/base.html" %}
+{% load ratings_tags %}
+{% block title %}{{ item.name }} · RateEverything{% endblock %}
+{% block content %}
+  <nav class="crumbs"><a href="{% url 'ratings:subject_detail' item.subject.slug %}">{{ item.subject.name }}</a> / {{ item.name }}</nav>
+  <header>
+    <h1>{{ item.name }}</h1>
+    <p class="meta">
+      Added by <a href="{% url 'ratings:user_public' item.created_by.username %}">{{ item.created_by.username }}</a>
+      · <a href="{% url 'ratings:item_history' item.pk %}">History</a>
+    </p>
+    {% if can_edit_item %}
+      <div class="actions">
+        <a class="button small" href="{% url 'ratings:item_edit' item.pk %}">Edit item</a>
+        <form method="post" action="{% url 'ratings:item_delete' item.pk %}" onsubmit="return confirm('Delete this item? It and its ratings will be hidden until a superuser restores it.');">
+          {% csrf_token %}
+          <button class="button small danger" type="submit">Delete item</button>
+        </form>
+      </div>
+    {% endif %}
+  </header>
+
+  <section class="overall-card">
+    <div class="big-number">
+      {% if summary.overall is not None %}{{ summary.overall|percent }}{% else %}—{% endif %}
+    </div>
+    <div>
+      <h2>Overall</h2>
+      {% if user_overall_rows %}
+        <p class="meta">Mean of {{ user_overall_rows|length }} user{{ user_overall_rows|length|pluralize }} overall score{{ user_overall_rows|length|pluralize }}. Each user's overall is their normalised primary-category score, or their weighted category summary when they have no primary category.</p>
+      {% else %}
+        <p class="meta">No ratings yet. Be the first to rate this item.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if not user.is_authenticated %}
+    <p class="callout">
+      <a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a> or
+      <a href="{% url 'ratings:register' %}">register</a> to add categories and rate this item.
+    </p>
+  {% endif %}
+
+  <div class="two-col">
+    <section>
+      <h2>Categories</h2>
+      {% if category_rows %}
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Average</th>
+              <th>Your rating</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in category_rows %}
+              <tr id="category-{{ row.category.pk }}">
+                <td>
+                  <strong>{{ row.category.name }}</strong>
+                  <span class="badge">weight {{ row.category.weight }}</span>
+                  {% if row.category.copied_from_username %}
+                    <br><span class="attribution">Reimplemented from {{ row.category.copied_from_username }}</span>
+                  {% endif %}
+                  <br><span class="meta">by {{ row.category.created_by.username }} · {{ row.count }} rating{{ row.count|pluralize }}</span>
+                </td>
+                <td>{% if row.average is not None %}{{ row.average|percent }}{% else %}—{% endif %}</td>
+                <td>
+                  {% if row.user_rating %}
+                    <strong>{{ row.user_rating.score }}/{{ row.user_rating.max_value }}</strong>
+                    <span class="meta">({{ row.user_rating.normalised_score|percent }})</span>
+                  {% elif user.is_authenticated %}
+                    <span class="meta">Not rated</span>
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="actions">
+                    {% if user.is_authenticated %}
+                      {% if row.user_rating %}
+                        <a class="button small" href="{% url 'ratings:rating_edit' row.user_rating.pk %}">Edit rating</a>
+                      {% else %}
+                        <a class="button small" href="{% url 'ratings:rate_item' item.pk row.category.pk %}">Rate</a>
+                      {% endif %}
+                    {% endif %}
+                    {% if user.is_authenticated and row.can_edit_category %}
+                      <a class="button small" href="{% url 'ratings:category_edit' row.category.pk %}">Edit category</a>
+                      <form method="post" action="{% url 'ratings:category_delete' row.category.pk %}" onsubmit="return confirm('Delete this category? Its ratings will be hidden until a superuser restores it.');">
+                        {% csrf_token %}
+                        <button class="button small danger" type="submit">Delete category</button>
+                      </form>
+                    {% endif %}
+                    {% if user.is_authenticated %}
+                      <form method="post" action="{% url 'ratings:category_copy' row.category.pk %}">
+                        {% csrf_token %}
+                        <button class="button small" type="submit">Copy category</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="meta">
+          No categories have been created for {{ item.subject.name }} yet.
+          {% if user.is_authenticated %}
+            <a href="{% url 'ratings:category_create' item.subject.slug %}">Create the first category</a>.
+          {% endif %}
+        </p>
+      {% endif %}
+    </section>
+
+    <aside>
+      {% if user.is_authenticated and primary_form %}
+        <section class="panel">
+          <h2>Your overall category</h2>
+          <p class="meta">Applies to your {{ item.subject.name }} ratings across items.</p>
+          {% if current_primary %}
+            <p>Current: <strong>{{ current_primary.name }}</strong></p>
+          {% else %}
+            <p class="meta">No primary category chosen; your weighted category summary is used as your overall.</p>
+          {% endif %}
+          <form method="post" action="{% url 'ratings:set_primary' item.subject.slug %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            {{ primary_form.as_p }}
+            <button class="button" type="submit">Save primary category</button>
+          </form>
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <h2>User overalls</h2>
+        {% if user_overall_rows %}
+          <table class="table">
+            <thead><tr><th>User</th><th>Overall</th></tr></thead>
+            <tbody>
+              {% for row in user_overall_rows %}
+                <tr>
+                  <td><a href="{% url 'ratings:user_public' row.user.username %}">{{ row.user.username }}</a></td>
+                  <td>{{ row.overall|percent }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="meta">No user overalls yet.</p>
+        {% endif %}
+      </section>
+
+      <section class="panel">
+        <h2>Rating entries</h2>
+        {% if rating_rows %}
+          <ul class="rating-list">
+            {% for row in rating_rows %}
+              <li>
+                <a href="{% url 'ratings:user_public' row.rating.user.username %}">{{ row.rating.user.username }}</a>
+                rated <strong>{{ row.rating.category.name }}</strong>:
+                <strong>{{ row.rating.score }}/{{ row.rating.max_value }}</strong>
+                <span class="meta">({{ row.rating.normalised_score|percent }})</span>
+                <br>
+                <span class="meta">
+                  System: <a href="{% url 'ratings:rating_system_detail' row.rating.rating_system.pk %}">{{ row.rating.rating_system.name }}</a>
+                  {% with version=row.rating.used_version %}
+                    {% if version %} · {{ version.label }}{% endif %}
+                  {% endwith %}
+                  {% if row.rating.is_frozen %} · frozen{% endif %}
+                </span>
+                {% if row.can_edit %}
+                  <div class="actions">
+                    <a class="button small" href="{% url 'ratings:rating_edit' row.rating.pk %}">Edit</a>
+                    <form method="post" action="{% url 'ratings:rating_delete' row.rating.pk %}" onsubmit="return confirm('Delete this rating? It will be hidden until a superuser restores it.');">
+                      {% csrf_token %}
+                      <button class="button small danger" type="submit">Delete</button>
+                    </form>
+                  </div>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="meta">No ratings yet.</p>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+{% endblock %}
