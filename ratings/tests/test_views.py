@@ -1,6 +1,8 @@
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from django.urls import reverse
 
 from ratings import services
@@ -204,21 +206,21 @@ class ContentViewTests(AppTestCase):
             reverse('ratings:item_create', args=['movie']),
             {
                 'name': 'Jaws 2',
-                'external_url': 'https://example.com/jaws2',
+                'external_url': 'https://www.themoviedb.org/movie/123',
+                'external_id': '123',
             },
         )
         item = Item.objects.get(name='Jaws 2')
         self.assertRedirects(response, item.get_absolute_url())
         self.assertEqual(item.created_by, self.alice)
+        self.assertEqual(item.external_id, '123')
         response = self.client.post(
             reverse('ratings:item_edit', args=[item.pk]),
-            {
-                'name': "Jaws 2 (Director's Cut)",
-                'external_url': 'https://example.com/jaws2-alt',
-            },
+            {'name': "Jaws 2 (Director's Cut)"},
         )
         item.refresh_from_db()
         self.assertEqual(item.name, "Jaws 2 (Director's Cut)")
+        self.assertEqual(item.external_url, 'https://www.themoviedb.org/movie/123')
         self.assertRedirects(response, item.get_absolute_url())
 
     def test_item_form_rejects_case_insensitive_duplicate(self):
@@ -226,7 +228,8 @@ class ContentViewTests(AppTestCase):
             reverse('ratings:item_create', args=['movie']),
             {
                 'name': 'jaws 1993',
-                'external_url': 'https://example.com/dup',
+                'external_url': 'https://www.themoviedb.org/movie/1',
+                'external_id': '1',
             },
         )
         self.assertEqual(response.status_code, 200)
@@ -546,3 +549,64 @@ class AdminViewTests(AppTestCase):
         self.assertNotIn(
             'max_value', response.context['adminform'].form.fields
         )
+
+
+class ItemSearchViewTests(AppTestCase):
+    def test_movie_search_results_and_create(self):
+        results = [
+            {
+                'name': 'Jaws (1975)',
+                'external_url': 'https://www.themoviedb.org/movie/578',
+                'external_id': '578',
+                'subtitle': '1975 · movie',
+            }
+        ]
+        self.client.force_login(self.alice)
+        url = reverse('ratings:item_create', args=['movie'])
+        with patch('ratings.providers.search_subject', return_value=results):
+            response = self.client.get(url, {'query': 'Jaws'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Jaws (1975)')
+        self.assertContains(response, 'Use this item')
+
+        with patch('ratings.providers.search_subject', return_value=results):
+            response = self.client.post(
+                url,
+                {
+                    'name': 'Jaws (1975)',
+                    'external_url': 'https://www.themoviedb.org/movie/578',
+                    'external_id': '578',
+                    'query': 'Jaws',
+                },
+            )
+        item = Item.objects.get(name='Jaws (1975)')
+        self.assertRedirects(response, item.get_absolute_url())
+        self.assertEqual(item.external_id, '578')
+        self.assertEqual(item.external_url, 'https://www.themoviedb.org/movie/578')
+        detail = self.client.get(item.get_absolute_url())
+        self.assertNotContains(detail, 'themoviedb.org/movie/578')
+
+    def test_cafe_search_result_rendering(self):
+        results = [
+            {
+                'name': 'Lisa Cafe, Brunswick',
+                'external_url': 'https://www.openstreetmap.org/node/123',
+                'external_id': 'node/123',
+                'subtitle': 'Lisa Cafe, Brunswick, Victoria, Australia',
+            }
+        ]
+        self.client.force_login(self.alice)
+        url = reverse('ratings:item_create', args=['cafe'])
+        with patch('ratings.providers.search_subject', return_value=results):
+            response = self.client.get(url, {'query': 'Lisa Cafe Brunswick'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Lisa Cafe, Brunswick')
+        self.assertContains(response, 'OpenStreetMap')
+
+    @override_settings(TMDB_API_KEY='')
+    def test_missing_provider_config_shows_error(self):
+        self.client.force_login(self.alice)
+        url = reverse('ratings:item_create', args=['movie'])
+        response = self.client.get(url, {'query': 'Jaws'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'not configured')
