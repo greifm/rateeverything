@@ -8,6 +8,7 @@
   <h1>{% if rating %}Edit your rating{% else %}Rate {{ category.name }}{% endif %}</h1>
   <p class="meta">
     Item: <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+    {% include "ratings/_item_badge.html" %}
     · Category: <strong>{{ category.name }}</strong>
     · Subject: {{ item.subject.name }}
   </p>

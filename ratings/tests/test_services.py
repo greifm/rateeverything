@@ -1015,3 +1015,52 @@ class EngagementTests(AppTestCase):
         self.assertEqual(rows[0].active_rating_count, 3)
         self.assertEqual(rows[0].active_item_count, 2)
         self.assertEqual(rows[1].active_rating_count, 1)
+
+
+class IncompleteItemTests(AppTestCase):
+    def test_format_incomplete_item_name(self):
+        self.assertEqual(
+            services.format_incomplete_item_name(
+                'runyeh coffee', 'heathridge'
+            ),
+            'Runyeh Coffee, Heathridge',
+        )
+        self.assertEqual(
+            services.format_incomplete_item_name(
+                'RUNYEH COFFEE', 'HEATHRIDGE'
+            ),
+            'Runyeh Coffee, Heathridge',
+        )
+        self.assertEqual(
+            services.format_incomplete_item_name('KFC', 'perth'),
+            'KFC, Perth',
+        )
+        self.assertEqual(
+            services.format_incomplete_item_name('Lisa Cafe', 'Brunswick'),
+            'Lisa Cafe, Brunswick',
+        )
+        self.assertEqual(
+            services.format_incomplete_item_name('runyeh coffee', ''),
+            'Runyeh Coffee',
+        )
+
+    def test_create_incomplete_item_flags_and_history(self):
+        item = services.create_incomplete_item(
+            self.alice, self.cafe, 'runyeh coffee', 'heathridge'
+        )
+        self.assertEqual(item.name, 'Runyeh Coffee, Heathridge')
+        self.assertTrue(item.is_incomplete)
+        self.assertEqual(item.external_url, '')
+        self.assertEqual(item.external_id, '')
+        self.assertEqual(item.created_by, self.alice)
+        events = [
+            event
+            for event in services.public_item_events(item)
+            if event.action == 'create'
+        ]
+        self.assertEqual(len(events), 1)
+        self.assertIn('(incomplete)', events[0].summary)
+        with self.assertRaises(ValidationError):
+            services.create_incomplete_item(
+                self.bob, self.cafe, 'RUNYEH COFFEE', 'heathridge'
+            )

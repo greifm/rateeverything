@@ -29,7 +29,7 @@
     <tbody>
       {% for row in rows %}
         <tr>
-          <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a></td>
+          <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a> {% include "ratings/_item_badge.html" with item=row.item %}</td>
           <td>{{ row.item.subject.name }}</td>
           <td>{% if row.my_rating is not None %}{{ row.my_rating|percent }}{% else %}—{% endif %}</td>
           <td>{% if row.average is not None %}{{ row.average|percent }}{% else %}—{% endif %}</td>

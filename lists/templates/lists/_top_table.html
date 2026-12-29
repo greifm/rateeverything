@@ -15,6 +15,7 @@
           <td>{{ forloop.counter }}</td>
           <td>
             <a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a>
+            {% include "ratings/_item_badge.html" with item=row.item %}
             <span class="meta">· {{ row.item.subject.name }}</span>
           </td>
           <td>{{ row.score|percent }}</td>

@@ -76,9 +76,41 @@ def _search_results(subject, query, suburb=''):
         results = providers.search_subject(subject, query, suburb=suburb)
     except providers.ProviderError as error:
         return [], str(error)
-    if not results:
-        return [], 'No results found.'
     return results, None
+
+
+def _item_create_context(
+    subject,
+    provider_info,
+    search_form,
+    select_form,
+    query,
+    suburb,
+    results,
+    search_error,
+):
+    no_results = bool(query) and not results and not search_error
+    can_create_incomplete = (
+        no_results and subject.provider == Subject.Provider.NOMINATIM
+    )
+    return {
+        'subject': subject,
+        'provider_info': provider_info,
+        'search_form': search_form,
+        'select_form': select_form,
+        'results': results,
+        'search_error': search_error,
+        'query': query,
+        'suburb': suburb,
+        'show_suburb': 'suburb' in search_form.fields,
+        'no_results': no_results,
+        'can_create_incomplete': can_create_incomplete,
+        'suggested_incomplete_name': (
+            services.format_incomplete_item_name(query, suburb)
+            if can_create_incomplete
+            else ''
+        ),
+    }
 
 
 def _safe_next(request, fallback):
@@ -531,17 +563,16 @@ def item_create(request, slug):
         return render(
             request,
             'ratings/item_create.html',
-            {
-                'subject': subject,
-                'provider_info': provider_info,
-                'search_form': search_form,
-                'select_form': select_form,
-                'results': results,
-                'search_error': search_error,
-                'query': query,
-                'suburb': suburb,
-                'show_suburb': 'suburb' in search_form.fields,
-            },
+            _item_create_context(
+                subject,
+                provider_info,
+                search_form,
+                select_form,
+                query,
+                suburb,
+                results,
+                search_error,
+            ),
         )
 
     search_form = forms.ItemSearchForm(request.GET or None, subject=subject)
@@ -554,18 +585,51 @@ def item_create(request, slug):
     return render(
         request,
         'ratings/item_create.html',
-        {
-            'subject': subject,
-            'provider_info': provider_info,
-            'search_form': search_form,
-            'select_form': forms.ItemSelectForm(),
-            'results': results,
-            'search_error': search_error,
-            'query': query,
-            'suburb': suburb,
-            'show_suburb': 'suburb' in search_form.fields,
-        },
+        _item_create_context(
+            subject,
+            provider_info,
+            search_form,
+            forms.ItemSelectForm(),
+            query,
+            suburb,
+            results,
+            search_error,
+        ),
     )
+
+
+@login_required
+@require_POST
+def item_create_incomplete(request, slug):
+    subject = _active_subject(slug)
+    if subject.provider != Subject.Provider.NOMINATIM:
+        raise Http404
+    query = request.POST.get('query', '').strip()
+    suburb = request.POST.get('suburb', '').strip()
+    if not query:
+        messages.error(
+            request, 'Enter a cafe name before creating an incomplete item.'
+        )
+        return redirect(
+            reverse('ratings:item_create', kwargs={'slug': subject.slug})
+        )
+    try:
+        item = services.create_incomplete_item(
+            request.user, subject, query, suburb
+        )
+    except ValidationError as error:
+        for message in error.messages:
+            messages.error(request, message)
+        from urllib.parse import urlencode
+
+        target = reverse(
+            'ratings:item_create', kwargs={'slug': subject.slug}
+        )
+        return redirect(
+            f'{target}?{urlencode({"query": query, "suburb": suburb})}'
+        )
+    messages.success(request, 'Incomplete cafe item created.')
+    return redirect(item)
 
 
 @login_required

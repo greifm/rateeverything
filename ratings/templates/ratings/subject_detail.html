@@ -39,6 +39,7 @@
       {% for row in item_rows %}
         <li>
           <a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a>
+          {% include "ratings/_item_badge.html" with item=row.item %}
           {% if row.summary.overall is not None %}
             <span class="badge">Overall {{ row.summary.overall|percent }}</span>
           {% else %}

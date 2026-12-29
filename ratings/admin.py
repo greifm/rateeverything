@@ -82,9 +82,16 @@ class SubjectAdmin(SoftDeleteAdmin):
 
 @admin.register(Item)
 class ItemAdmin(ReadOnlyContentAdmin):
-    list_display = ('name', 'subject', 'external_id', 'created_by', 'is_deleted')
+    list_display = (
+        'name',
+        'subject',
+        'external_id',
+        'is_incomplete',
+        'created_by',
+        'is_deleted',
+    )
     search_fields = ('name', 'external_id', 'created_by__username')
-    list_filter = ('subject', 'is_deleted')
+    list_filter = ('subject', 'is_incomplete', 'is_deleted')
     list_select_related = ('subject', 'created_by')
 
     def restore_object(self, actor, obj):

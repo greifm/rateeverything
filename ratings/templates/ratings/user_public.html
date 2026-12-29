@@ -34,7 +34,7 @@
         {% for row in subject_list.items %}
           <tr>
             <td>{{ forloop.counter }}</td>
-            <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a></td>
+            <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a> {% include "ratings/_item_badge.html" with item=row.item %}</td>
             <td>{{ row.score|percent }}</td>
             <td>{% if row.average is not None %}{{ row.average|percent }}{% else %}—{% endif %}</td>
             <td>{{ row.difference|signed_percent }}</td>
@@ -72,6 +72,7 @@
       {% for rating in ratings %}
         <li>
           <a href="{{ rating.item.get_absolute_url }}">{{ rating.item.name }}</a>
+          {% include "ratings/_item_badge.html" with item=rating.item %}
           <span class="meta">({{ rating.item.subject.name }})</span>
           · <strong>{{ rating.category.name }}</strong>:
           <strong>{{ rating.score }}/{{ rating.max_value }}</strong>

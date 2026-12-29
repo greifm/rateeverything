@@ -520,6 +520,64 @@ def create_item(user, subject, name, external_url, external_id=''):
     return item
 
 
+def _capitalise_words(value):
+    words = []
+    for word in value.split():
+        if word.isupper() and len(word) <= 3:
+            words.append(word)
+        elif word.islower() or word.isupper():
+            words.append(word.capitalize())
+        else:
+            words.append(word)
+    return ' '.join(words)
+
+
+def format_incomplete_item_name(name, suburb=''):
+    name = _capitalise_words(' '.join((name or '').split()))
+    suburb = _capitalise_words(' '.join((suburb or '').split()))
+    if name and suburb:
+        return f'{name}, {suburb}'
+    return name or suburb
+
+
+def create_incomplete_item(user, subject, name, suburb=''):
+    _require_authenticated(user)
+    if subject.is_deleted:
+        raise ValidationError('That subject has been deleted.')
+    name = format_incomplete_item_name(name, suburb)
+    if not name:
+        raise ValidationError({'name': 'Item name is required.'})
+    if len(name) > 200:
+        raise ValidationError(
+            {'name': 'The combined item name is too long (maximum 200 characters).'}
+        )
+    if Item.objects.filter(subject=subject, name__iexact=name).exists():
+        raise ValidationError({'name': 'An item with that name already exists.'})
+    with transaction.atomic():
+        item = Item.objects.create(
+            subject=subject,
+            name=name,
+            external_url='',
+            external_id='',
+            is_incomplete=True,
+            created_by=user,
+        )
+        record_event(
+            actor=user,
+            action=AuditEvent.Action.CREATE,
+            entity_type=AuditEvent.EntityType.ITEM,
+            entity_id=item.pk,
+            summary=f'Added "{item.name}" to {subject.name} (incomplete)',
+            details={
+                'subject': subject.slug,
+                'name': item.name,
+                'incomplete': True,
+            },
+            item=item,
+        )
+    return item
+
+
 def update_item(user, item, name, external_url=None, external_id=None):
     _ensure_owner(user, item, 'created_by')
     name = _clean_name(name, label='Item name')

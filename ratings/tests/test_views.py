@@ -1003,6 +1003,53 @@ class ItemSearchViewTests(AppTestCase):
         self.assertContains(response, 'OpenStreetMap')
         self.assertEqual(mock.call_args.kwargs.get('suburb'), 'Brunswick')
 
+    def test_cafe_no_results_offers_and_creates_incomplete_item(self):
+        self.client.force_login(self.alice)
+        search_url = reverse('ratings:item_create', args=['cafe'])
+        with patch('ratings.providers.search_subject', return_value=[]):
+            response = self.client.get(
+                search_url,
+                {'query': 'runyeh coffee', 'suburb': 'heathridge'},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No results found')
+        self.assertContains(response, 'Runyeh Coffee, Heathridge')
+        self.assertContains(response, 'CREATE INCOMPLETE ITEM')
+        self.assertTrue(response.context['can_create_incomplete'])
+        response = self.client.post(
+            reverse('ratings:item_create_incomplete', args=['cafe']),
+            {'query': 'runyeh coffee', 'suburb': 'heathridge'},
+        )
+        item = Item.objects.get(name='Runyeh Coffee, Heathridge')
+        self.assertRedirects(response, item.get_absolute_url())
+        self.assertTrue(item.is_incomplete)
+        self.assertEqual(item.external_url, '')
+        self.assertEqual(item.external_id, '')
+        detail = self.client.get(item.get_absolute_url())
+        self.assertContains(detail, 'INCOMPLETE')
+        self.assertContains(detail, 'could not be matched')
+        subject_page = self.client.get(
+            reverse('ratings:subject_detail', args=['cafe'])
+        )
+        self.assertContains(subject_page, 'INCOMPLETE')
+        table = self.client.get(reverse('ratings:item_table'))
+        self.assertContains(table, 'INCOMPLETE')
+
+    def test_movie_no_results_does_not_offer_incomplete_item(self):
+        self.client.force_login(self.alice)
+        url = reverse('ratings:item_create', args=['movie'])
+        with patch('ratings.providers.search_subject', return_value=[]):
+            response = self.client.get(url, {'query': 'No Such Film'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No results found')
+        self.assertNotContains(response, 'CREATE INCOMPLETE ITEM')
+        response = self.client.post(
+            reverse('ratings:item_create_incomplete', args=['movie']),
+            {'query': 'No Such Film', 'suburb': ''},
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(Item.objects.filter(name='No Such Film').exists())
+
     @override_settings(TMDB_API_KEY='')
     def test_missing_provider_config_shows_error(self):
         self.client.force_login(self.alice)

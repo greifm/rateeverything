@@ -62,7 +62,29 @@
         </li>
       {% endfor %}
     </ul>
-  {% elif query %}
+  {% elif can_create_incomplete %}
+    <section class="panel">
+      <h2>No results found</h2>
+      <p>
+        No {{ subject.name|lower }} matches
+        "{{ query }}{% if suburb %}, {{ suburb }}{% endif %}" in
+        {{ provider_info.name|default:subject.external_database_name }}.
+      </p>
+      <p class="meta">
+        You can create an incomplete item anyway. It will be named
+        <strong>{{ suggested_incomplete_name }}</strong> and have no external
+        reference link.
+      </p>
+      <form method="post" action="{% url 'ratings:item_create_incomplete' subject.slug %}">
+        {% csrf_token %}
+        <input type="hidden" name="query" value="{{ query }}">
+        <input type="hidden" name="suburb" value="{{ suburb }}">
+        <button class="button" type="submit">CREATE INCOMPLETE ITEM</button>
+      </form>
+    </section>
+  {% elif no_results %}
+    <p class="callout">No results found for "{{ query }}"{% if suburb %}, {{ suburb }}{% endif %}.</p>
+  {% elif not query %}
     <p class="meta">
       Enter a search above to find a {{ subject.name|lower }} in
       {{ provider_info.name|default:subject.external_database_name }}.

@@ -37,7 +37,7 @@
         {% for row in rows %}
           <tr>
             <td>{{ forloop.counter }}</td>
-            <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a></td>
+            <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a> {% include "ratings/_item_badge.html" with item=row.item %}</td>
             <td>{{ row.item.subject.name }}</td>
             <td>{% if row.summary.overall is not None %}{{ row.summary.overall|percent }}{% else %}—{% endif %}</td>
             <td>{{ row.summary.rating_count }}</td>

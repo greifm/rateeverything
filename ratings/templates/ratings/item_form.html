@@ -4,6 +4,9 @@
   <nav class="crumbs"><a href="{% url 'ratings:subject_detail' subject.slug %}">{{ subject.name }}</a> / {% if item %}{{ item.name }}{% else %}New item{% endif %}</nav>
   <h1>{% if item %}Edit item{% else %}Add an item{% endif %}</h1>
   <p class="meta">This item belongs to {{ subject.name }}. Its name must be unique for the subject. The external reference is stored privately and cannot be edited here.</p>
+  {% if item and item.is_incomplete %}
+    <p class="callout">This item is marked incomplete because it could not be matched in the external database.</p>
+  {% endif %}
   <form method="post">
     {% csrf_token %}
     {% include "ratings/_form_fields.html" %}

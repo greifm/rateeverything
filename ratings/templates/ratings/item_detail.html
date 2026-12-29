@@ -4,7 +4,10 @@
 {% block content %}
   <nav class="crumbs"><a href="{% url 'ratings:subject_detail' item.subject.slug %}">{{ item.subject.name }}</a> / {{ item.name }}</nav>
   <header>
-    <h1>{{ item.name }}</h1>
+    <h1>{{ item.name }} {% include "ratings/_item_badge.html" %}</h1>
+    {% if item.is_incomplete %}
+      <p class="callout">This item is marked incomplete because it could not be matched in the external database.</p>
+    {% endif %}
     <p class="meta">
       Added by <a href="{% url 'ratings:user_public' item.created_by.username %}">{{ item.created_by.username }}</a>
       · <a href="{% url 'ratings:item_history' item.pk %}">History</a>

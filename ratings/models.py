@@ -73,6 +73,7 @@ class Item(SoftDeleteModel):
     name = models.CharField(max_length=200)
     external_url = models.URLField(
         max_length=500,
+        blank=True,
         help_text='Link to this item in the subject external database. Not shown publicly.',
     )
     external_id = models.CharField(
@@ -80,6 +81,11 @@ class Item(SoftDeleteModel):
         blank=True,
         db_index=True,
         help_text='Provider-specific identifier (hidden from users).',
+    )
+    is_incomplete = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text='Created without an external reference because no search result matched.',
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

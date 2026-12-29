@@ -28,7 +28,7 @@
             {% for row in hot_items %}
               <tr>
                 <td>{{ forloop.counter }}</td>
-                <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a></td>
+                <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a> {% include "ratings/_item_badge.html" with item=row.item %}</td>
                 <td>{{ row.item.subject.name }}</td>
                 <td>{{ row.rating_count }}</td>
               </tr>
@@ -51,7 +51,7 @@
                 {% for row in hot_subject_items %}
                   <tr>
                     <td>{{ forloop.counter }}</td>
-                    <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a></td>
+                    <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a> {% include "ratings/_item_badge.html" with item=row.item %}</td>
                     <td>{{ row.rating_count }}</td>
                   </tr>
                 {% endfor %}
@@ -107,6 +107,7 @@
       {% for item in recent_items %}
         <li>
           <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+          {% include "ratings/_item_badge.html" %}
           <span class="meta">in {{ item.subject.name }}</span>
         </li>
       {% endfor %}
