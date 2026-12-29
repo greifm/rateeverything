@@ -64,7 +64,7 @@
             {% for row in category_rows %}
               <tr id="category-{{ row.category.pk }}">
                 <td>
-                  <strong>{{ row.category.name }}</strong>
+                  <strong><a href="{% url 'ratings:category_detail' row.category.pk %}">{{ row.category.name }}</a></strong>
                   <span class="badge">weight {{ row.category.weight }}</span>
                   {% if row.category.copied_from_username %}
                     <br><span class="attribution">Reimplemented from {{ row.category.copied_from_username }}</span>
@@ -191,7 +191,7 @@
             {% for row in rating_rows %}
               <li>
                 <a href="{% url 'ratings:user_public' row.rating.user.username %}">{{ row.rating.user.username }}</a>
-                rated <strong>{{ row.rating.category.name }}</strong>:
+                rated <strong><a href="{% url 'ratings:category_detail' row.rating.category.pk %}">{{ row.rating.category.name }}</a></strong>:
                 <strong>{{ row.rating.score }}/{{ row.rating.max_value }}</strong>
                 <span class="meta">({{ row.rating.normalised_score|percent }})</span>
                 <br>

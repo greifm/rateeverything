@@ -9,7 +9,7 @@
   <p class="meta">
     Item: <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
     {% include "ratings/_item_badge.html" %}
-    · Category: <strong>{{ category.name }}</strong>
+    · Category: <strong><a href="{% url 'ratings:category_detail' category.pk %}">{{ category.name }}</a></strong>
     · Subject: {{ item.subject.name }}
   </p>
 

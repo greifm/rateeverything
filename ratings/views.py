@@ -841,6 +841,93 @@ def category_toggle_accept(request, pk):
     )
 
 
+def category_detail(request, pk):
+    category = _active_category(pk)
+    ratings = list(
+        Rating.objects.filter(
+            category=category,
+            is_deleted=False,
+            item__is_deleted=False,
+            item__subject__is_deleted=False,
+            rating_system__is_deleted=False,
+        )
+        .select_related(
+            'user',
+            'item',
+            'item__subject',
+            'rating_system',
+            'frozen_version',
+        )
+        .order_by('-updated_at', '-pk')
+    )
+    stats = {
+        'ratings': len(ratings),
+        'items': len({rating.item_id for rating in ratings}),
+        'average': (
+            sum(rating.normalised_score for rating in ratings) / len(ratings)
+            if ratings
+            else None
+        ),
+    }
+    events = services.public_category_events(category)
+    is_accepted = False
+    is_primary = False
+    user_rating_systems = []
+    if request.user.is_authenticated:
+        is_accepted = category.pk in services.accepted_category_ids(
+            request.user, category.subject
+        )
+        is_primary = (
+            services.get_primary_category(request.user, category.subject)
+            == category
+        )
+        user_rating_counts = dict(
+            Rating.objects.filter(
+                user=request.user,
+                is_deleted=False,
+                item__is_deleted=False,
+                item__subject=category.subject,
+                item__subject__is_deleted=False,
+                category__is_deleted=False,
+                rating_system__is_deleted=False,
+            )
+            .values('rating_system_id')
+            .annotate(count=Count('pk'))
+            .values_list('rating_system_id', 'count')
+        )
+        systems = (
+            RatingSystem.objects.filter(
+                pk__in=user_rating_counts.keys(), is_deleted=False
+            )
+            .select_related('owner')
+            .order_by('name', 'pk')
+        )
+        user_rating_systems = [
+            {
+                'system': system,
+                'rating_count': user_rating_counts.get(system.pk, 0),
+            }
+            for system in systems
+        ]
+    can_edit = request.user.is_authenticated and (
+        category.created_by_id == request.user.pk or request.user.is_superuser
+    )
+    return render(
+        request,
+        'ratings/category_detail.html',
+        {
+            'category': category,
+            'ratings': ratings,
+            'stats': stats,
+            'events': events,
+            'is_accepted': is_accepted,
+            'is_primary': is_primary,
+            'user_rating_systems': user_rating_systems,
+            'can_edit': can_edit,
+        },
+    )
+
+
 # ---------------------------------------------------------------------------
 # Rating systems
 # ---------------------------------------------------------------------------

@@ -1,0 +1,140 @@
+{% extends "ratings/base.html" %}
+{% load ratings_tags %}
+{% block title %}{{ category.name }} · {{ category.subject.name }}{% endblock %}
+{% block content %}
+  <nav class="crumbs">
+    <a href="{% url 'ratings:home' %}">Home</a>
+    / <a href="{{ category.subject.get_absolute_url }}">{{ category.subject.name }}</a>
+    / {{ category.name }}
+  </nav>
+  <h1>
+    {{ category.name }}
+    {% if is_primary %}<span class="badge">PRIMARY</span>{% endif %}
+    <span class="badge">weight {{ category.weight }}</span>
+  </h1>
+  <p class="meta">Subject: <a href="{{ category.subject.get_absolute_url }}">{{ category.subject.name }}</a></p>
+  {% if category.copied_from_username %}
+    <p class="attribution">Reimplemented from {{ category.copied_from_username }}</p>
+  {% endif %}
+  {% if category.description %}<p>{{ category.description }}</p>{% endif %}
+  <p class="meta">
+    Created by <a href="{% url 'ratings:user_public' category.created_by.username %}">{{ category.created_by.username }}</a>
+    · {{ category.created_at|date:"Y-m-d H:i" }}
+    · updated {{ category.updated_at|date:"Y-m-d H:i" }}
+  </p>
+
+  <div class="actions">
+    {% if user.is_authenticated %}
+      <form method="post" action="{% url 'ratings:category_toggle_accept' category.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button class="button small" type="submit">
+          {% if is_accepted %}REMOVE FROM MY CATEGORIES{% else %}ADD TO MY CATEGORIES{% endif %}
+        </button>
+      </form>
+      {% if can_edit %}
+        <a class="button small" href="{% url 'ratings:category_edit' category.pk %}">EDIT</a>
+        <form method="post" action="{% url 'ratings:category_delete' category.pk %}" onsubmit="return confirm('Delete this category? Its ratings will be hidden until a superuser restores it.');">
+          {% csrf_token %}
+          <button class="button small danger" type="submit">DELETE</button>
+        </form>
+      {% endif %}
+      <form method="post" action="{% url 'ratings:category_copy' category.pk %}">
+        {% csrf_token %}
+        <button class="button small" type="submit">COPY</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <section class="panel">
+    <h2>Summary</h2>
+    <p class="meta">
+      {{ stats.ratings }} rating{{ stats.ratings|pluralize }}
+      across {{ stats.items }} item{{ stats.items|pluralize }}
+      · average {{ stats.average|percent }}
+    </p>
+  </section>
+
+  <h2>Your rating systems for {{ category.subject.name }}</h2>
+  {% if not user.is_authenticated %}
+    <p class="meta">
+      <a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a>
+      to see the rating systems linked to your ratings in this subject.
+    </p>
+  {% elif user_rating_systems %}
+    <p class="meta">Rating systems used by any of your active ratings in {{ category.subject.name }}. Each links to its details and change history.</p>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Rating system</th>
+          <th>Owner</th>
+          <th>Max</th>
+          <th>Current version</th>
+          <th>Your ratings</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in user_rating_systems %}
+          <tr>
+            <td>
+              <a href="{{ row.system.get_absolute_url }}">{{ row.system.name }}</a>
+              {% if row.system.copied_from_username %}
+                <br><span class="attribution">Reimplemented from {{ row.system.copied_from_username }}</span>
+              {% endif %}
+            </td>
+            <td><a href="{% url 'ratings:user_public' row.system.owner.username %}">{{ row.system.owner.username }}</a></td>
+            <td>{{ row.system.max_value }}</td>
+            <td>{% if row.system.current_version %}{{ row.system.current_version.label }}{% else %}—{% endif %}</td>
+            <td>{{ row.rating_count }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="meta">You haven't rated anything in {{ category.subject.name }} yet.</p>
+  {% endif %}
+
+  <h2>Ratings using this category</h2>
+  {% if ratings %}
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>User</th>
+          <th>Score</th>
+          <th>System / version</th>
+          <th>Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rating in ratings %}
+          <tr>
+            <td>
+              <a href="{{ rating.item.get_absolute_url }}">{{ rating.item.name }}</a>
+              {% include "ratings/_item_badge.html" with item=rating.item %}
+            </td>
+            <td><a href="{% url 'ratings:user_public' rating.user.username %}">{{ rating.user.username }}</a></td>
+            <td>
+              {{ rating.score }}/{{ rating.max_value }}
+              <span class="meta">({{ rating.normalised_score|percent }})</span>
+            </td>
+            <td>
+              <a href="{% url 'ratings:rating_system_detail' rating.rating_system.pk %}">{{ rating.rating_system.name }}</a>
+              {% with version=rating.used_version %}
+                {% if version %} · {{ version.label }}{% endif %}
+              {% endwith %}
+              {% if rating.is_frozen %} · frozen{% endif %}
+            </td>
+            <td>{{ rating.updated_at|date:"Y-m-d H:i" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="meta">No ratings in this category yet.</p>
+  {% endif %}
+
+  <h2>History</h2>
+  <p class="meta">All public changes under this category.</p>
+  {% include "ratings/_history.html" with events=events %}
+{% endblock %}

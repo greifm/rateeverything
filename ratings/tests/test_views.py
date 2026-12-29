@@ -889,6 +889,128 @@ class AdvancedTableViewTests(AppTestCase):
         )
 
 
+class CategoryDetailViewTests(AppTestCase):
+    def test_subject_page_category_title_links_to_detail(self):
+        response = self.client.get(
+            reverse('ratings:subject_detail', args=['movie'])
+        )
+        self.assertContains(
+            response,
+            reverse('ratings:category_detail', args=[self.story.pk]),
+        )
+
+    def test_category_detail_shows_details_ratings_and_history(self):
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        services.update_category(
+            self.alice, self.story, 'Story', 3, 'Updated description'
+        )
+        url = reverse('ratings:category_detail', args=[self.story.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Story')
+        self.assertContains(response, 'weight 3')
+        self.assertContains(response, 'Updated description')
+        self.assertContains(response, 'Jaws 1993')
+        self.assertContains(response, 'alice')
+        self.assertContains(response, 'Rated Story')
+        self.assertContains(response, 'Updated category')
+        self.assertContains(response, 'Log in')
+
+        self.client.force_login(self.alice)
+        response = self.client.get(url)
+        self.assertContains(response, 'Your rating systems for Movie')
+        self.assertEqual(
+            [
+                row['system'].name
+                for row in response.context['user_rating_systems']
+            ],
+            ['100 range'],
+        )
+        self.assertEqual(
+            response.context['user_rating_systems'][0]['rating_count'], 1
+        )
+        self.assertContains(
+            response,
+            reverse(
+                'ratings:rating_system_detail',
+                args=[self.range_system.pk],
+            ),
+        )
+
+    def test_category_detail_lists_systems_from_all_my_ratings_in_subject(self):
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        other_system = services.create_rating_system(
+            self.bob, 'Other scale', 10, 'description', 'Ten scale', []
+        )
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.acting,
+            other_system,
+            Decimal('7'),
+        )
+        cafe_category = services.create_category(
+            self.alice, self.cafe, 'Coffee', weight=1
+        )
+        cafe_item = services.create_item(
+            self.alice, self.cafe, 'Some Cafe', 'https://example.com/some-cafe'
+        )
+        cafe_system = services.create_rating_system(
+            self.bob, 'Cafe scale', 5, 'description', 'Five scale', []
+        )
+        services.create_rating(
+            self.alice,
+            cafe_item,
+            cafe_category,
+            cafe_system,
+            Decimal('4'),
+        )
+        self.client.force_login(self.alice)
+        response = self.client.get(
+            reverse('ratings:category_detail', args=[self.story.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        names = {
+            row['system'].name
+            for row in response.context['user_rating_systems']
+        }
+        self.assertEqual(names, {'100 range', 'Other scale'})
+        self.assertContains(
+            response,
+            reverse(
+                'ratings:rating_system_detail',
+                args=[self.range_system.pk],
+            ),
+        )
+        self.assertContains(
+            response,
+            reverse(
+                'ratings:rating_system_detail',
+                args=[other_system.pk],
+            ),
+        )
+        self.assertNotContains(response, 'Cafe scale')
+
+    def test_deleted_category_detail_returns_404(self):
+        services.soft_delete_category(self.alice, self.story)
+        response = self.client.get(
+            reverse('ratings:category_detail', args=[self.story.pk])
+        )
+        self.assertEqual(response.status_code, 404)
+
+
 class AccountViewTests(AppTestCase):
     def test_registration_creates_user_and_logs_in(self):
         response = self.client.post(

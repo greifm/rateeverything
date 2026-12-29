@@ -61,7 +61,7 @@
       {% for row in category_rows %}
         <li class="card" id="category-{{ row.category.pk }}">
           <h3>
-            {{ row.category.name }}
+            <a href="{% url 'ratings:category_detail' row.category.pk %}">{{ row.category.name }}</a>
             <span class="badge">weight {{ row.category.weight }}</span>
             {% if user.is_authenticated and row.is_accepted %}
               <span class="badge">IN MY CATEGORIES</span>

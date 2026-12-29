@@ -55,6 +55,11 @@ urlpatterns = [
         name='category_edit',
     ),
     path(
+        'categories/<int:pk>/',
+        views.category_detail,
+        name='category_detail',
+    ),
+    path(
         'categories/<int:pk>/delete/',
         views.category_delete,
         name='category_delete',
