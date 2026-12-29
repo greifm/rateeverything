@@ -51,6 +51,12 @@ resolve the remaining ambiguities for the first release.
   add/remove controls. Item pages show only accepted categories to signed-in
   users; anonymous visitors see all active categories. Removing an accepted
   category also clears it as primary if it was selected.
+- Category titles link to a category detail page showing subject, weight,
+  description, creator, copy attribution, aggregate rating/item counts and
+  average, the ratings using the category, and all public history events
+  attached to the category. Signed-in visitors also see the active rating
+  systems used by any of their active ratings in the category's subject, with
+  links to each system's detail page.
 - Soft-deleting a category leaves its ratings stored but hidden from public
   views and summaries until restored. Only rating systems trigger automatic
   per-user copies.

@@ -33,6 +33,10 @@ Product requirements and build assumptions live in
   categories are accepted automatically for their creator; categories can be
   added or removed on the subject page, and item pages show only the accepted
   categories to signed-in users (anonymous visitors see all).
+- Category titles link to a category detail page showing metadata, rating/item
+  counts and average, ratings using the category, and every public change under
+  it. Signed-in users also see the distinct rating systems used by their active
+  ratings in that subject, each linked to its rating-system detail page.
 - Item lists on the home and subject pages are ordered by the most recent
   activity: item creation/editing or an active rating being created/edited.
 - One current rating per user, item, and category with edit history, plus a
