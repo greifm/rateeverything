@@ -534,7 +534,12 @@ def update_item(user, item, name, external_url=None, external_id=None):
     )
     if duplicate:
         raise ValidationError({'name': 'An item with that name already exists.'})
-    old_name = item.name
+    old_name = (
+        Item.objects.filter(pk=item.pk)
+        .values_list('name', flat=True)
+        .first()
+        or item.name
+    )
     with transaction.atomic():
         item.name = name
         if external_url is not None:
@@ -619,7 +624,9 @@ def update_category(user, category, name, weight, description=''):
     name = _clean_name(name, label='Category name')
     weight = _clean_weight(weight)
     description = (description or '').strip()
-    old = {
+    old = Category.objects.filter(pk=category.pk).values(
+        'name', 'weight', 'description'
+    ).first() or {
         'name': category.name,
         'weight': category.weight,
         'description': category.description,

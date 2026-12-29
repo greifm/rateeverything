@@ -334,6 +334,12 @@ class ContentViewTests(AppTestCase):
         self.assertEqual(item.name, "Jaws 2 (Director's Cut)")
         self.assertEqual(item.external_url, 'https://www.themoviedb.org/movie/123')
         self.assertRedirects(response, item.get_absolute_url())
+        self.assertTrue(
+            any(
+                'Renamed item' in event.summary
+                for event in services.public_item_events(item)
+            )
+        )
 
     def test_item_form_rejects_case_insensitive_duplicate(self):
         response = self.client.post(
@@ -372,6 +378,24 @@ class ContentViewTests(AppTestCase):
             reverse('ratings:subject_detail', args=['movie'])
         )
         self.assertContains(response, 'Reimplemented from alice')
+
+    def test_owner_can_edit_category_view(self):
+        response = self.client.post(
+            reverse('ratings:category_edit', args=[self.story.pk]),
+            {'name': 'Plot', 'weight': '5', 'description': 'New description'},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.story.refresh_from_db()
+        self.assertEqual(self.story.name, 'Plot')
+        self.assertEqual(self.story.weight, 5)
+        self.assertEqual(self.story.description, 'New description')
+        events = [
+            event
+            for event in services.public_user_events(self.alice)
+            if event.entity_type == 'category'
+            and event.entity_id == self.story.pk
+        ]
+        self.assertTrue(any(event.action == 'update' for event in events))
 
     def _rating_system_form_data(self):
         return {
