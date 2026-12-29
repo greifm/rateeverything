@@ -1,70 +1,40 @@
 # RateEverything — Requirements
 
-**Status:** Draft v0.4 · 2026-12-29  
-**Changes:** v0.4 records answers to OQ-BANDS, OQ-OVERALL, and the versioning
-part of OQ-SYSTEMS. Remaining questions use stable `OQ-*` IDs in
-[open-questions.md](open-questions.md).
+**Status:** v0.5 · 2026-12-29 · agreed for the first release  
+**Build assumptions:** [assumptions.md](assumptions.md)
 
 ## Product statement
 
 A public catalogue where users add things to rate, define shared rating
 categories and rating systems, and rate items. Movies and cafes launch first;
-each subject aligns with one public external database.
+each subject aligns with one publicly accessible external database.
 
 ## Functional requirements
 
 | ID | Requirement |
 | --- | --- |
-| FR-1 | **Items and names.** Any logged-in user can add a movie or cafe using a user-facing name string (e.g. "Jaws 1993", "Lisa Cafe, Brunswick"). Names must be unique; users may append qualifiers to create a distinct item (e.g. "Jaws 1993 Japanese"). Structured suburb/state fields for cafes are descoped for now. |
-| FR-2 | **External alignment.** Each subject aligns with one publicly accessible external database. Each item stores a non-visible reference to its record in that database. |
-| FR-3 | **Categories and primary.** Any logged-in user can create a category for a subject; categories are shared. A subject has zero or one primary category, which a user sets and can change. When a primary exists, its score is displayed as the overall score. When none exists, the weighted all-category summary is displayed as the overall. The weighted all-category summary excludes the primary category. |
-| FR-4 | **Category weight.** Each category has a positive integer weight, default 1, maximum 1×10⁹, used when summarising categories. |
-| FR-5 | **Rating systems and versions.** Users create rating systems available to all users and reusable across subjects and categories. Multiple systems can apply; for a given subject-item-category, the current user's last-used system is the default. The owner may edit ranges and descriptions but can never change the maximum. Each edit produces a displayed version `v{major}.{minor}`: minor for typo fixes, major for range changes and edits over 15 characters. Users default to the latest version but can freeze at a specific version. |
-| FR-6 | **Scales.** Maximum is any positive integer; 100/10/5/3 are encouraged. A system starts at 0.00 and accepts at most two decimal places. Ranges cover 0..max without gaps; a value on a shared boundary belongs to the upper range (e.g. 4.00 falls in 4–6), and the final range includes max. Alternatively, one description covers 0..max. |
-| FR-7 | **Summaries.** Summaries normalise each score as score ÷ maximum and apply category weights. |
-| FR-8 | **Access and accounts.** Anonymous visitors can read all public content; all writes require login. Use standard Django authentication with no email integration initially. Users edit or remove their own content. The only privileged role is the Django superuser. |
-| FR-9 | **User location.** A user's country and optional state are private profile data; the app must not infer location from IP. Cafe suburb selection is descoped for now (see OQ-STATE). |
-| FR-10 | **Public data.** Public content includes items, categories, rating systems, ratings, usernames, and history. Only usernames are public; personal details are not. |
-| FR-11 | **History and soft delete.** History of all changes is publicly visible, per item and per user. Every application model has an `is_deleted` flag. Soft-deleted records are no longer visible to the public, and only the Django superuser can restore them. Built-in Django models keep their own deletion behaviour and are not given `is_deleted`. |
-| FR-12 | **Future subjects.** Additional subjects beyond movies and cafes are expected. |
+| FR-1 | **Subjects and items.** The app seeds Movie and Cafe subjects, each aligned with one external database. Any logged-in user can add an item with a unique user-facing name (unique per subject, case-insensitive) and a required external reference URL that is never shown publicly. Qualifiers such as "Jaws 1993 Japanese" create distinct items. Structured cafe suburb/state fields are descoped. |
+| FR-2 | **Categories.** Any logged-in user can create a category for a subject, with a name and a positive integer weight (default 1, maximum 1×10⁹). Categories are shared. Only the creator edits or deletes a category; others may use it or copy it, and copies display "Reimplemented from {username}". |
+| FR-3 | **Primary category and summaries.** Each user may choose zero or one primary category per subject and change it whenever they like. A user's overall for an item is the normalised primary-category score when that category is selected and rated; otherwise it is the weighted all-category summary. The weighted summary excludes the primary category when one is selected and includes all rated categories when none is. Scores normalise as score ÷ maximum and are weighted by category weight. An item's displayed cross-user overall is the mean of users' normalised overalls. |
+| FR-4 | **Rating systems.** Users create shared, reusable, owned rating systems. The maximum is any positive integer and is immutable after creation; 100/10/5/3 are encouraged. Scales start at 0.00 and accept at most two decimal places. A system is either ranges covering 0..max without gaps (a shared boundary belongs to the upper range; the final range includes max) or one description covering 0..max. On the rating form, the user's last-used system for that item/category is the default; with no system they may choose any shared system or create one. |
+| FR-5 | **Versions.** Rating-system edits create displayed versions `v{major}.{minor}`, starting at `v1.0`. Range changes, structure changes, and description edits with Levenshtein distance over 15 are major bumps (major +1, minor 0); other description edits are minor bumps (minor +1). Old versions remain visible. Ratings use the latest version by default and can be frozen to a specific version. |
+| FR-6 | **Copying and deletion.** Users may copy another user's category or rating system; the copy is owned by the copier and displays "Reimplemented from {original owner}". Only creators can change their content. When an owner soft-deletes a rating system, a copy is made for each user with active ratings using it, linked to that user's ratings; copies for other users show attribution to the original owner. |
+| FR-7 | **Access and accounts.** Anonymous visitors can read all public content; all writes require login. Use standard Django username/password authentication with no email integration. Users edit or soft-delete only their own items, categories, systems, ratings, and primary choices. Only the Django superuser has extra powers, including restoring soft-deleted records. |
+| FR-8 | **Privacy and location.** Only usernames are public. A user's country and optional state, if recorded, are private; the app never infers location from IP. Same-state cafe ordering is deferred with the descoped structured cafe location. |
+| FR-9 | **History and soft delete.** Create, update, copy, and version events are retained. Public item, category, rating-system, rating, and primary-choice history is visible while the referenced content is active; soft-deleted content and delete/restore events are visible only to the superuser. History is viewable per item and per user. Every application model has `is_deleted`; built-in Django models keep native deletion. Soft-deleted records are hidden publicly until the superuser restores them. |
+| FR-10 | **Future subjects.** Additional subjects beyond movies and cafes are expected; adding one must not require redesigning ratings, categories, systems, or history. |
 
-## Non-functional requirements (draft)
+## Non-functional requirements
 
 | ID | Requirement |
 | --- | --- |
-| NFR-1 | **Privacy.** Only usernames are public; user location data stays private; public history must not expose private profile fields. |
-| NFR-2 | **Data integrity.** Scores stay within 0..max at two-decimal precision; ranges have no gaps; a rating system's maximum is immutable; history is not silently rewritten or hard-deleted. |
-| NFR-3 | **Extensibility.** Adding a subject type must not require redesigning rating, category, system, or history storage. |
+| NFR-1 | **Privacy.** Only usernames are public; user location data stays private; history never exposes private profile data. |
+| NFR-2 | **Data integrity.** Scores stay within 0..max at two-decimal precision; ranges have no gaps; maxima are immutable; versions and history are retained. |
+| NFR-3 | **Extensibility.** Adding a subject must not require redesigning rating, category, system, version, or history storage. |
 | NFR-4 | **Public read access.** Reading public content requires no account. |
 
-## Assumptions to validate
+## Excluded from the first release
 
-- A1: The UI is in English.
-- A2: Users edit or soft-delete only their own content; only the superuser can restore soft-deleted records; the superuser can edit anything.
-- A3: No reporting/flagging workflow initially; the superuser moderates through Django admin.
-- A4: Reviews/comments, social features, and notifications are not in the initial scope unless promoted.
-
-## Not requested for the initial release
-
-Structured cafe suburb selection, subject types beyond movies and cafes,
-free-text reviews/comments, social features, notifications.
-
-## Glossary
-
-- **Subject** — a type of thing being rated (movie, cafe, or a future type).
-- **Item** — an individual movie, cafe, or other rateable thing, with a unique
-  user-facing name.
-- **Category** — the client's "subcategory"; a shared, user-created criterion
-  belonging to a subject.
-- **Primary category** — the optional category flagged in the backend whose
-  score is displayed as the overall score.
-- **Weight** — a positive integer on a category (default 1, max 1×10⁹) used in
-  summaries.
-- **Rating system** — a reusable, versioned scale definition: positive integer
-  maximum, start 0.00, and described ranges or one description covering 0..max.
-- **External reference** — the non-visible link from an item to its record in
-  the subject's external database.
-- **Rating** — a user's score for an item and its categories.
-- **History** — the public record of all changes to public content.
-- **Soft delete** — marking an application record `is_deleted`; public views
-  hide it and only the superuser can restore it.
+Structured cafe suburb/state selection, same-state cafe ordering, subject types
+beyond movies and cafes, free-text reviews/comments, reporting/flagging,
+social features, notifications, email integration, and a mobile/API surface.
