@@ -10,19 +10,37 @@
 <body>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="{% url 'ratings:home' %}">RateEverything</a>
-      <nav class="nav">
-        <a href="{% url 'ratings:rating_system_list' %}">Rating systems</a>
+      <a class="brand" href="{% url 'ratings:home' %}">
+        <svg class="pixel-logo" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="1" y="1" width="6" height="1" fill="#ff4242"/>
+          <rect x="1" y="2" width="1" height="5" fill="#ff4242"/>
+          <rect x="6" y="2" width="1" height="2" fill="#ff4242"/>
+          <rect x="1" y="4" width="5" height="1" fill="#2fd02f"/>
+          <rect x="6" y="4" width="1" height="1" fill="#ff4242"/>
+          <rect x="5" y="5" width="1" height="1" fill="#2fd02f"/>
+          <rect x="4" y="6" width="1" height="1" fill="#2fd02f"/>
+          <rect x="3" y="7" width="1" height="1" fill="#2fd02f"/>
+        </svg>
+        <span class="brand-mark">[R]</span> RATE_EVERYTHING<span class="cursor">▊</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="{% url 'ratings:home' %}">HOME</a>
+        {% for subject in nav_subjects %}
+          <a href="{{ subject.get_absolute_url }}">{{ subject.name|upper }}</a>
+        {% endfor %}
+        <a href="{% url 'ratings:rating_system_list' %}">SYSTEMS</a>
+      </nav>
+      <nav class="nav nav-account" aria-label="Account">
         {% if user.is_authenticated %}
           <a href="{% url 'ratings:user_public' user.username %}">{{ user.username }}</a>
-          <a href="{% url 'ratings:profile_edit' %}">Profile</a>
+          <a href="{% url 'ratings:profile_edit' %}">PROFILE</a>
           <form method="post" action="{% url 'logout' %}" class="inline">
             {% csrf_token %}
-            <button type="submit" class="link-button">Log out</button>
+            <button type="submit" class="link-button">LOGOUT</button>
           </form>
         {% else %}
-          <a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a>
-          <a href="{% url 'ratings:register' %}">Register</a>
+          <a href="{% url 'login' %}?next={{ request.path|urlencode }}">LOGIN</a>
+          <a href="{% url 'ratings:register' %}">REGISTER</a>
         {% endif %}
       </nav>
     </div>

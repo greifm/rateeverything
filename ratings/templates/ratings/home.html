@@ -2,8 +2,14 @@
 {% block title %}RateEverything{% endblock %}
 {% block content %}
   <section class="hero">
+    <pre class="ascii-art" aria-hidden="true">
+ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+ █▌ RATE_EVERYTHING ▐  v0.1 · PUBLIC BETA
+ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+    </pre>
     <h1>Rate everything, together.</h1>
     <p>Browse the things people rate, create shared categories and versioned rating systems, and keep a public history of every change.</p>
+    <p class="meta" style="margin-top:.6rem">RED = action &amp; headings · GREEN = data &amp; links · keep it minimal.</p>
   </section>
 
   <h2>Subjects</h2>
@@ -18,6 +24,12 @@
         {% else %}
           <p class="meta">Aligned with {{ subject.external_database_name }}</p>
         {% endif %}
+        {% if user.is_authenticated %}
+          <div class="actions">
+            <a class="button small" href="{% url 'ratings:item_create' subject.slug %}">+ ADD ITEM</a>
+            <a class="button small" href="{% url 'ratings:category_create' subject.slug %}">+ CATEGORY</a>
+          </div>
+        {% endif %}
       </article>
     {% empty %}
       <p>No subjects are available yet.</p>
@@ -25,7 +37,7 @@
   </div>
 
   {% if recent_items %}
-    <h2>Recently added items</h2>
+    <h2>Recently added</h2>
     <ul class="item-list">
       {% for item in recent_items %}
         <li>

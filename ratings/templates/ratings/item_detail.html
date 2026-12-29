@@ -11,10 +11,10 @@
     </p>
     {% if can_edit_item %}
       <div class="actions">
-        <a class="button small" href="{% url 'ratings:item_edit' item.pk %}">Edit item</a>
+        <a class="button small" href="{% url 'ratings:item_edit' item.pk %}">EDIT ITEM</a>
         <form method="post" action="{% url 'ratings:item_delete' item.pk %}" onsubmit="return confirm('Delete this item? It and its ratings will be hidden until a superuser restores it.');">
           {% csrf_token %}
-          <button class="button small danger" type="submit">Delete item</button>
+          <button class="button small danger" type="submit">DELETE ITEM</button>
         </form>
       </div>
     {% endif %}
@@ -80,22 +80,22 @@
                   <div class="actions">
                     {% if user.is_authenticated %}
                       {% if row.user_rating %}
-                        <a class="button small" href="{% url 'ratings:rating_edit' row.user_rating.pk %}">Edit rating</a>
+                        <a class="button small" href="{% url 'ratings:rating_edit' row.user_rating.pk %}">EDIT RATING</a>
                       {% else %}
-                        <a class="button small" href="{% url 'ratings:rate_item' item.pk row.category.pk %}">Rate</a>
+                        <a class="button small" href="{% url 'ratings:rate_item' item.pk row.category.pk %}">RATE</a>
                       {% endif %}
                     {% endif %}
                     {% if user.is_authenticated and row.can_edit_category %}
-                      <a class="button small" href="{% url 'ratings:category_edit' row.category.pk %}">Edit category</a>
+                      <a class="button small" href="{% url 'ratings:category_edit' row.category.pk %}">EDIT CATEGORY</a>
                       <form method="post" action="{% url 'ratings:category_delete' row.category.pk %}" onsubmit="return confirm('Delete this category? Its ratings will be hidden until a superuser restores it.');">
                         {% csrf_token %}
-                        <button class="button small danger" type="submit">Delete category</button>
+                        <button class="button small danger" type="submit">DELETE CATEGORY</button>
                       </form>
                     {% endif %}
                     {% if user.is_authenticated %}
                       <form method="post" action="{% url 'ratings:category_copy' row.category.pk %}">
                         {% csrf_token %}
-                        <button class="button small" type="submit">Copy category</button>
+                        <button class="button small" type="submit">COPY</button>
                       </form>
                     {% endif %}
                   </div>
@@ -128,7 +128,7 @@
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.path }}">
             {{ primary_form.as_p }}
-            <button class="button" type="submit">Save primary category</button>
+            <button class="button" type="submit">SAVE PRIMARY</button>
           </form>
         </section>
       {% endif %}
@@ -172,10 +172,10 @@
                 </span>
                 {% if row.can_edit %}
                   <div class="actions">
-                    <a class="button small" href="{% url 'ratings:rating_edit' row.rating.pk %}">Edit</a>
+                    <a class="button small" href="{% url 'ratings:rating_edit' row.rating.pk %}">EDIT</a>
                     <form method="post" action="{% url 'ratings:rating_delete' row.rating.pk %}" onsubmit="return confirm('Delete this rating? It will be hidden until a superuser restores it.');">
                       {% csrf_token %}
-                      <button class="button small danger" type="submit">Delete</button>
+                      <button class="button small danger" type="submit">DELETE</button>
                     </form>
                   </div>
                 {% endif %}
