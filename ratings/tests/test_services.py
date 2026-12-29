@@ -1,12 +1,15 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.utils import timezone
 
 from ratings import services
 from ratings.models import (
     AuditEvent,
     CategorySelection,
+    Item,
     PrimaryCategory,
     Rating,
     RatingSystem,
@@ -828,4 +831,108 @@ class CategorySelectionTests(AppTestCase):
         )
         self.assertEqual(
             set(services.accepted_categories_for(self.bob, self.movie)), set()
+        )
+
+
+class ItemOrderingTests(AppTestCase):
+    def set_item_times(self, item, when):
+        Item.objects.filter(pk=item.pk).update(
+            created_at=when, updated_at=when
+        )
+        item.refresh_from_db()
+
+    def set_rating_time(self, rating, when):
+        Rating.objects.filter(pk=rating.pk).update(updated_at=when)
+
+    def test_creation_and_rating_activity_order_items(self):
+        now = timezone.now()
+        self.set_item_times(self.jaws, now - timedelta(hours=10))
+        older = services.create_item(
+            self.bob, self.movie, 'Older Film', 'https://example.com/older'
+        )
+        newer = services.create_item(
+            self.bob, self.movie, 'Newer Film', 'https://example.com/newer'
+        )
+        self.set_item_times(older, now - timedelta(hours=5))
+        self.set_item_times(newer, now - timedelta(hours=3))
+        self.assertEqual(
+            [
+                item.pk
+                for item in services.items_by_recent_interaction(
+                    [self.jaws, older, newer]
+                )
+            ],
+            [newer.pk, older.pk, self.jaws.pk],
+        )
+        rating = services.create_rating(
+            self.alice,
+            older,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        self.set_rating_time(rating, now - timedelta(hours=1))
+        self.assertEqual(
+            [
+                item.pk
+                for item in services.items_by_recent_interaction(
+                    [self.jaws, older, newer]
+                )
+            ],
+            [older.pk, newer.pk, self.jaws.pk],
+        )
+
+    def test_soft_deleted_rating_no_longer_counts(self):
+        now = timezone.now()
+        self.set_item_times(self.jaws, now - timedelta(hours=10))
+        older = services.create_item(
+            self.bob, self.movie, 'Older Film', 'https://example.com/older'
+        )
+        newer = services.create_item(
+            self.bob, self.movie, 'Newer Film', 'https://example.com/newer'
+        )
+        self.set_item_times(older, now - timedelta(hours=5))
+        self.set_item_times(newer, now - timedelta(hours=3))
+        rating = services.create_rating(
+            self.alice,
+            older,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        self.set_rating_time(rating, now - timedelta(hours=1))
+        self.assertEqual(
+            services.items_by_recent_interaction(
+                [self.jaws, older, newer]
+            )[0].pk,
+            older.pk,
+        )
+        services.soft_delete_rating(self.alice, rating)
+        self.assertEqual(
+            [
+                item.pk
+                for item in services.items_by_recent_interaction(
+                    [self.jaws, older, newer]
+                )
+            ],
+            [newer.pk, older.pk, self.jaws.pk],
+        )
+
+    def test_item_edit_moves_item_up(self):
+        now = timezone.now()
+        self.set_item_times(self.jaws, now - timedelta(hours=10))
+        other = services.create_item(
+            self.bob, self.movie, 'Other Film', 'https://example.com/other'
+        )
+        self.set_item_times(other, now - timedelta(hours=3))
+        Item.objects.filter(pk=self.jaws.pk).update(updated_at=now)
+        self.jaws.refresh_from_db()
+        self.assertEqual(
+            [
+                item.pk
+                for item in services.items_by_recent_interaction(
+                    [self.jaws, other]
+                )
+            ],
+            [self.jaws.pk, other.pk],
         )

@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
+from django.db.models import Max
 
 from .models import (
     MAX_WEIGHT,
@@ -1069,6 +1070,45 @@ def _primary_category_ids_for_subject(subject):
         subject=subject, is_deleted=False, category__is_deleted=False
     ).values_list('user_id', 'category_id')
     return {user_id: category_id for user_id, category_id in selections}
+
+
+def items_by_recent_interaction(items):
+    """Order items by the most recent interaction on each item.
+
+    Interactions include the item being created or edited and any active
+    rating being created or edited. Ties are broken by descending item id.
+    """
+    items = list(items)
+    if not items:
+        return []
+    rating_activity = dict(
+        Rating.objects.filter(
+            item__in=items,
+            is_deleted=False,
+            category__is_deleted=False,
+            rating_system__is_deleted=False,
+        )
+        .values('item_id')
+        .annotate(last_activity=Max('updated_at'))
+        .values_list('item_id', 'last_activity')
+    )
+
+    def last_activity(item):
+        return max(
+            timestamp
+            for timestamp in (
+                item.created_at,
+                item.updated_at,
+                rating_activity.get(item.pk),
+            )
+            if timestamp is not None
+        )
+
+    return sorted(
+        items,
+        key=lambda item: (last_activity(item), item.pk),
+        reverse=True,
+    )
 
 
 def active_ratings_for_item(item):

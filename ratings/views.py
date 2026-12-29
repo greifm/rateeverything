@@ -132,11 +132,10 @@ def home(request):
         )
         .order_by('name')
     )
-    recent_items = (
+    recent_items = services.items_by_recent_interaction(
         Item.objects.filter(is_deleted=False, subject__is_deleted=False)
         .select_related('subject')
-        .order_by('-created_at')[:8]
-    )
+    )[:8]
     return render(
         request,
         'ratings/home.html',
@@ -150,7 +149,7 @@ def home(request):
 
 def subject_detail(request, slug):
     subject = _active_subject(slug)
-    items = list(
+    items = services.items_by_recent_interaction(
         Item.objects.filter(subject=subject, is_deleted=False).select_related(
             'created_by'
         )

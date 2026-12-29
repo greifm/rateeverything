@@ -1,9 +1,11 @@
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from ratings import services
 from ratings.models import Category, Item, Rating, RatingSystem
@@ -117,6 +119,64 @@ class PublicViewTests(AppTestCase):
         )
         self.assertNotContains(response, 'Rated Story')
         self.assertNotContains(response, 'Jaws 1993')
+
+    def test_subject_page_orders_items_by_recent_activity(self):
+        now = timezone.now()
+        other = services.create_item(
+            self.bob, self.movie, 'Aaa Older', 'https://example.com/aaa'
+        )
+        Item.objects.filter(pk=self.jaws.pk).update(
+            created_at=now - timedelta(hours=3),
+            updated_at=now - timedelta(hours=3),
+        )
+        Item.objects.filter(pk=other.pk).update(
+            created_at=now - timedelta(hours=5),
+            updated_at=now - timedelta(hours=5),
+        )
+        rating = services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        Rating.objects.filter(pk=rating.pk).update(
+            updated_at=now - timedelta(minutes=5)
+        )
+        response = self.client.get(
+            reverse('ratings:subject_detail', args=['movie'])
+        )
+        names = [
+            row['item'].name for row in response.context['item_rows']
+        ]
+        self.assertEqual(names[:2], ['Jaws 1993', 'Aaa Older'])
+
+    def test_home_recent_items_ordered_by_recent_activity(self):
+        now = timezone.now()
+        other = services.create_item(
+            self.bob, self.movie, 'Aaa Older', 'https://example.com/aaa'
+        )
+        Item.objects.filter(pk=self.jaws.pk).update(
+            created_at=now - timedelta(hours=3),
+            updated_at=now - timedelta(hours=3),
+        )
+        Item.objects.filter(pk=other.pk).update(
+            created_at=now - timedelta(hours=5),
+            updated_at=now - timedelta(hours=5),
+        )
+        rating = services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        Rating.objects.filter(pk=rating.pk).update(
+            updated_at=now - timedelta(minutes=5)
+        )
+        response = self.client.get(reverse('ratings:home'))
+        names = [item.name for item in response.context['recent_items']]
+        self.assertEqual(names[:2], ['Jaws 1993', 'Aaa Older'])
 
 
 class PermissionViewTests(AppTestCase):
