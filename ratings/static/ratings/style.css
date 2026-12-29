@@ -357,6 +357,50 @@ h3 { color: var(--green); font-size: 1.05rem; margin-bottom: 0.4rem; }
 }
 .hidden { display: none !important; }
 
+/* Interest: status line, boot typewriter, CRT flicker, hover glow. */
+.status {
+  color: var(--ink-dim);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.status-dot { color: var(--green); animation: blink 1.4s steps(1) infinite; }
+
+.hero { animation: crt-flicker 7s infinite; }
+@keyframes crt-flicker {
+  0%, 100% { opacity: 1; }
+  93% { opacity: 1; }
+  94% { opacity: 0.96; }
+  95% { opacity: 1; }
+}
+
+.hero-title { display: flex; gap: 0.15rem; }
+.typewriter {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 0;
+  animation: typing 2.2s steps(26, end) forwards;
+}
+.caret { color: var(--green); animation: blink 1s steps(1) infinite; }
+@keyframes typing { to { width: 26ch; } }
+
+.card, .panel, .overall-card, .button {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.card:hover, .panel:hover {
+  border-color: var(--line-bright);
+  box-shadow: 0 0 14px rgba(47, 208, 47, 0.14);
+}
+.button:hover { box-shadow: 0 0 10px rgba(224, 138, 138, 0.25); }
+
+::selection { background: var(--green); color: #041004; }
+
+@media (max-width: 600px) {
+  .typewriter { animation: none; width: auto; white-space: normal; }
+  .caret { display: none; }
+}
+
 .site-footer {
   border-top: 1px solid var(--line);
   color: var(--ink-dim);

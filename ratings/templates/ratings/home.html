@@ -7,7 +7,7 @@
  █▌ RATE_EVERYTHING ▐  v0.1 · PUBLIC BETA
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
     </pre>
-    <h1>Rate everything, together.</h1>
+    <h1 class="hero-title"><span class="typewriter">Rate everything, together.</span><span class="caret">▌</span></h1>
     <p>Browse the things people rate, create shared categories and versioned rating systems, and keep a public history of every change.</p>
     <p class="meta" style="margin-top:.6rem">RED = action &amp; headings · GREEN = data &amp; links · keep it minimal.</p>
   </section>
@@ -46,6 +46,11 @@
         </li>
       {% endfor %}
     </ul>
+  {% endif %}
+
+  {% if recent_events %}
+    <h2>Recent public activity <span class="meta">// SYSLOG</span></h2>
+    {% include "ratings/_history.html" with events=recent_events %}
   {% endif %}
 
   {% if not user.is_authenticated %}

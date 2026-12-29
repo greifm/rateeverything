@@ -1083,6 +1083,17 @@ def public_system_events(system):
     return [event for event in events if event.is_publicly_visible]
 
 
+def public_recent_events(limit=15):
+    events = (
+        AuditEvent.objects.select_related(
+            'actor', 'item', 'category', 'rating', 'rating_system'
+        )
+        .order_by('-created_at', '-pk')[: max(limit, 0) * 4]
+    )
+    visible = [event for event in events if event.is_publicly_visible]
+    return visible[:limit]
+
+
 # ---------------------------------------------------------------------------
 # Superuser restores
 # ---------------------------------------------------------------------------

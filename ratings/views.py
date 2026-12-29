@@ -140,7 +140,11 @@ def home(request):
     return render(
         request,
         'ratings/home.html',
-        {'subjects': subjects, 'recent_items': recent_items},
+        {
+            'subjects': subjects,
+            'recent_items': recent_items,
+            'recent_events': services.public_recent_events(15),
+        },
     )
 
 

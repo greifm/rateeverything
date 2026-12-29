@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}RateEverything{% endblock %}</title>
+  <link rel="icon" href="{% static 'ratings/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'ratings/style.css' %}">
 </head>
 <body>
@@ -30,6 +31,7 @@
         {% endfor %}
         <a href="{% url 'ratings:rating_system_list' %}">SYSTEMS</a>
       </nav>
+      <div class="status" aria-hidden="true"><span class="status-dot">●</span> SYS.READY</div>
       <nav class="nav nav-account" aria-label="Account">
         {% if user.is_authenticated %}
           <a href="{% url 'ratings:user_public' user.username %}">{{ user.username }}</a>
