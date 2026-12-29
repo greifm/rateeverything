@@ -5,16 +5,24 @@ resolve the remaining ambiguities for the first release.
 
 ## Subjects and external databases
 
-- Seed subjects **Movie** and **Cafe** with external databases **IMDb**
-  (`https://www.imdb.com/`) and **OpenStreetMap**
-  (`https://www.openstreetmap.org/`). The superuser may change these in admin.
-- Only the superuser creates subjects. Users add items.
-- An item's external reference is a required URL. It is stored for future
-  integration, is not rendered on public pages, and is not checked against the
-  external database. The reference may be reused by multiple items.
+- Seed subjects **Movie** and **Cafe** with search providers **TMDB**
+  (`https://www.themoviedb.org/`) and **OpenStreetMap Nominatim**
+  (`https://www.openstreetmap.org/`). The superuser may change subjects or add
+  new subjects with a provider in admin. IMDb is deliberately not used: its
+  Conditions of Use prohibit robots/scraping without written consent and its
+  data is sold through AWS Data Exchange rather than offered as a free API.
+- Movie search uses the TMDB API with a `TMDB_API_KEY`; the app shows the
+  required "uses TMDB and the TMDB APIs but is not endorsed, certified, or
+  otherwise approved by TMDB" notice. Cafe search uses Nominatim with an
+  identifying `NOMINATIM_USER_AGENT`, a 1-second throttle, and ODbL attribution.
+- Only the superuser creates subjects. Users add items by searching the
+  subject's provider and selecting a result, optionally editing the name.
+- An item stores a hidden external reference URL and a provider id. Neither is
+  rendered on public pages. Results are not cached (Nominatim forbids it), and
+  the reference may be reused by multiple items.
 - Item names are unique per subject after trimming and case-folding. Renaming
   is allowed for the item owner and is recorded in history. A qualifier creates
-  a new item.
+  a new item. The external reference is not editable from the item edit page.
 
 ## Categories and rating systems
 

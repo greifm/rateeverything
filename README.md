@@ -15,7 +15,12 @@ Product requirements and build assumptions live in
 ## What is included
 
 - Movie and Cafe subjects, seeded by migration; items have unique names per
-  subject and a private external reference URL.
+  subject and a private external reference URL and provider id.
+- Subject-specific external search: movies are found through TMDB (requires a
+  TMDB API key and attribution) and cafes through OpenStreetMap Nominatim
+  (requires an identifying User-Agent and ODbL attribution). IMDb was rejected
+  because its terms prohibit scraping/robots and its data is a paid license
+  product, not a free API.
 - Shared, user-created categories with weights and shared, reusable rating
   systems with automatic `v{major}.{minor}` versions and optional frozen
   versions on ratings.
@@ -51,7 +56,10 @@ Product requirements and build assumptions live in
    uv run python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
    ```
 
-   Paste the generated value into `DJANGO_SECRET_KEY` in `.env`.
+   Paste the generated value into `DJANGO_SECRET_KEY` in `.env`. For movie
+   search, also set `TMDB_API_KEY` to a TMDB API key. Cafe search works out of
+   the box with the default `NOMINATIM_USER_AGENT`, but set it to include your
+   contact details as Nominatim requires.
 
 3. Start PostgreSQL:
 
@@ -91,6 +99,11 @@ Product requirements and build assumptions live in
 | `DEBUG` | Enable debug mode (`True`/`False`). Defaults to `False`. |
 | `ALLOWED_HOSTS` | Comma-separated list of allowed hosts. |
 | `DATABASE_URL` | PostgreSQL connection URL. |
+| `TMDB_API_KEY` | TMDB API key for movie search (required for movie search). |
+| `NOMINATIM_USER_AGENT` | Identifying User-Agent for OpenStreetMap Nominatim cafe search. |
+| `PROVIDER_SEARCH_LIMIT` | Maximum results returned per search (default 8). |
+| `PROVIDER_TIMEOUT` | External provider request timeout in seconds (default 5). |
+| `PROVIDER_THROTTLE_SECONDS` | Minimum seconds between cafe searches (default 1). |
 
 `.env` is gitignored; `.env.example` documents the expected variables.
 
