@@ -2,11 +2,71 @@
 {% load ratings_tags %}
 {% block title %}{{ profile_user.username }} · RateEverything{% endblock %}
 {% block content %}
+  <nav class="crumbs"><a href="{% url 'ratings:home' %}">Home</a> / {{ profile_user.username }}</nav>
   <h1>{{ profile_user.username }}</h1>
-  <p class="meta"><a href="{% url 'ratings:user_history' profile_user.username %}">Public history</a></p>
+  <p class="meta">
+    <a href="{% url 'ratings:user_history' profile_user.username %}">Public history</a>
+    · <a href="{% url 'lists:user_top' profile_user.username %}">Automatic top list</a>
+  </p>
   <p class="meta">Only the username is shown. Personal details and private profile data never appear here.</p>
 
-  <h2>Public ratings</h2>
+  <div class="grid">
+    <article class="card"><h3>{{ stats.ratings }}</h3><p class="meta">RATINGS</p></article>
+    <article class="card"><h3>{{ stats.items }}</h3><p class="meta">ITEMS RATED</p></article>
+    <article class="card"><h3>{{ stats.lists }}</h3><p class="meta">LISTS</p></article>
+  </div>
+
+  <h2>Automatic top lists by subject</h2>
+  {% for subject_list in top_lists %}
+    <h3>{{ subject_list.subject.name }}</h3>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Item</th>
+          <th>{{ profile_user.username }}'s rating</th>
+          <th>Average</th>
+          <th>Difference</th>
+          <th>Ratings</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in subject_list.items %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a></td>
+            <td>{{ row.score|percent }}</td>
+            <td>{% if row.average is not None %}{{ row.average|percent }}{% else %}—{% endif %}</td>
+            <td>{{ row.difference|signed_percent }}</td>
+            <td>{{ row.rating_count }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% empty %}
+    <p class="meta">No ratings yet.</p>
+  {% endfor %}
+  <p class="meta"><a href="{% url 'lists:user_top' profile_user.username %}">See the full automatic top list →</a></p>
+
+  <h2>Lists</h2>
+  {% if user_lists %}
+    <ul class="card-list">
+      {% for user_list in user_lists %}
+        <li class="card">
+          <h3>
+            <a href="{{ user_list.get_absolute_url }}">{{ user_list.name }}</a>
+            <span class="badge">{{ user_list.active_item_count }} item{{ user_list.active_item_count|pluralize }}</span>
+          </h3>
+          {% if user_list.description %}<p>{{ user_list.description }}</p>{% endif %}
+          <p class="meta">Updated {{ user_list.updated_at|date:"Y-m-d H:i" }}</p>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="meta">No lists yet.</p>
+  {% endif %}
+
+  <h2>Recent engagement</h2>
   {% if ratings %}
     <ul class="rating-list">
       {% for rating in ratings %}
@@ -17,17 +77,15 @@
           <strong>{{ rating.score }}/{{ rating.max_value }}</strong>
           <span class="meta">({{ rating.normalised_score|percent }})</span>
           <br>
-          <span class="meta">
-            <a href="{% url 'ratings:rating_system_detail' rating.rating_system.pk %}">{{ rating.rating_system.name }}</a>
-            {% with version=rating.used_version %}
-              {% if version %} · {{ version.label }}{% endif %}
-            {% endwith %}
-            {% if rating.is_frozen %} · frozen{% endif %}
-          </span>
+          <span class="meta">{{ rating.updated_at|date:"Y-m-d H:i" }}</span>
         </li>
       {% endfor %}
     </ul>
   {% else %}
     <p class="meta">No public ratings yet.</p>
   {% endif %}
+
+  <h2>Recent activity</h2>
+  {% include "ratings/_history.html" with events=recent_events %}
+  <p><a class="button" href="{% url 'ratings:user_history' profile_user.username %}">Full public history</a></p>
 {% endblock %}

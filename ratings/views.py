@@ -937,21 +937,57 @@ def rating_delete(request, pk):
 
 def user_public(request, username):
     user = get_object_or_404(User, username=username, is_active=True)
+    from lists import services as list_services
+    from lists.models import UserList
+
+    active_ratings = Rating.objects.filter(
+        user=user,
+        is_deleted=False,
+        item__is_deleted=False,
+        item__subject__is_deleted=False,
+        category__is_deleted=False,
+        rating_system__is_deleted=False,
+    )
+    stats = {
+        'ratings': active_ratings.count(),
+        'items': active_ratings.values('item_id').distinct().count(),
+        'lists': UserList.objects.filter(
+            owner=user, is_deleted=False
+        ).count(),
+    }
     ratings = list(
-        Rating.objects.filter(
-            user=user,
-            is_deleted=False,
-            item__is_deleted=False,
-            category__is_deleted=False,
-            rating_system__is_deleted=False,
+        active_ratings.select_related(
+            'item', 'item__subject', 'category', 'rating_system'
         )
-        .select_related('item', 'item__subject', 'category', 'rating_system')
-        .order_by('-updated_at')[:50]
+        .order_by('-updated_at')[:10]
+    )
+    user_lists = list(
+        UserList.objects.filter(owner=user, is_deleted=False)
+        .annotate(
+            active_item_count=Count(
+                'entries',
+                filter=Q(
+                    entries__is_deleted=False,
+                    entries__item__is_deleted=False,
+                ),
+                distinct=True,
+            )
+        )
+        .order_by('-updated_at', 'pk')
     )
     return render(
         request,
         'ratings/user_public.html',
-        {'profile_user': user, 'ratings': ratings},
+        {
+            'profile_user': user,
+            'ratings': ratings,
+            'stats': stats,
+            'user_lists': user_lists,
+            'top_lists': list_services.user_top_lists_by_subject(
+                user, limit=5
+            ),
+            'recent_events': services.public_user_events(user)[:10],
+        },
     )
 
 

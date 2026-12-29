@@ -222,6 +222,11 @@ def user_top_items(user, subject=None, limit=10):
                 'item': item,
                 'score': score,
                 'average': summary['overall'],
+                'difference': (
+                    score - summary['overall']
+                    if summary['overall'] is not None
+                    else None
+                ),
                 'rating_count': summary['rating_count'],
             }
         )

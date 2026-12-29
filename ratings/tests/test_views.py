@@ -7,6 +7,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from lists import services as list_services
 from ratings import services
 from ratings.models import Category, Item, Rating, RatingSystem
 
@@ -669,6 +670,65 @@ class CategoryAcceptanceViewTests(AppTestCase):
         services.accept_category(self.bob, self.story)
         response = self.client.get(self.jaws.get_absolute_url())
         self.assertContains(response, 'Story')
+
+
+class ProfileViewTests(AppTestCase):
+    def test_profile_shows_top_lists_stats_lists_and_engagement(self):
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        services.create_rating(
+            self.bob,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('40'),
+        )
+        great = services.create_item(
+            self.bob, self.movie, 'Great Film', 'https://example.com/great'
+        )
+        services.create_rating(
+            self.alice,
+            great,
+            self.story,
+            self.range_system,
+            Decimal('90'),
+        )
+        user_list = list_services.create_list(self.alice, 'Favourites')
+        list_services.add_item(self.alice, user_list, self.jaws)
+        response = self.client.get(
+            reverse('ratings:user_public', args=['alice'])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['stats']['ratings'], 2)
+        self.assertEqual(response.context['stats']['items'], 2)
+        self.assertEqual(response.context['stats']['lists'], 1)
+        by_subject = {
+            row['subject'].slug: row['items']
+            for row in response.context['top_lists']
+        }
+        self.assertEqual(
+            [row['item'].name for row in by_subject['movie']],
+            ['Great Film', 'Jaws 1993'],
+        )
+        jaws_row = next(
+            row
+            for row in by_subject['movie']
+            if row['item'].pk == self.jaws.pk
+        )
+        self.assertEqual(jaws_row['score'], Decimal('0.8'))
+        self.assertEqual(jaws_row['average'], Decimal('0.6'))
+        self.assertEqual(jaws_row['difference'], Decimal('0.2'))
+        self.assertContains(response, '+20.00%')
+        self.assertContains(response, 'Favourites')
+        self.assertContains(response, 'Great Film')
+        self.assertContains(response, 'Recent engagement')
+        self.assertContains(response, 'Recent activity')
+        self.assertContains(response, 'Created list')
 
 
 class AccountViewTests(AppTestCase):
