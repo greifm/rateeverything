@@ -26,6 +26,9 @@ Product requirements and build assumptions live in
   sensible, stored with a blank external URL/id, flagged `is_incomplete`, and
   displayed with an `INCOMPLETE` badge across item pages, lists, top lists,
   profiles, and advanced tables.
+- Movie items store TMDB's small `w185` main image URL from the search result
+  once at creation. Movie item pages display that image; later page views do
+  not make another TMDB API request for it.
 - Shared, user-created categories with weights and shared, reusable rating
   systems with automatic `v{major}.{minor}` versions and optional frozen
   versions on ratings.

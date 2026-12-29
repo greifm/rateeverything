@@ -27,6 +27,13 @@ resolve the remaining ambiguities for the first release.
   external URL/id and `is_incomplete=True`; its creation history entry says
   "(incomplete)". Incomplete items appear in all normal item and ranking
   surfaces with an `INCOMPLETE` badge. Movies do not offer this fallback.
+- Movie search results expose TMDB's `poster_path`; when a Movie item is created
+  from a search result the item stores `https://image.tmdb.org/t/p/w185` plus
+  that path in `Item.main_image_url`. This is a stored URL rather than a
+  downloaded image copy, so the TMDB search API is only queried for the search
+  itself and page views make no further API request. Missing poster paths leave
+  the field blank. Movie item pages display the image; cafe and incomplete items
+  do not.
 - Item names are unique per subject after trimming and case-folding. Renaming
   is allowed for the item owner and is recorded in history. A qualifier creates
   a new item. The external reference is not editable from the item edit page.
