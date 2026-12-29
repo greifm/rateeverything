@@ -31,21 +31,25 @@
     {% endif %}
   </div>
 
-  {% if user.is_authenticated and primary_form %}
-    <section class="panel">
-      <h2>Your overall category for {{ subject.name }}</h2>
-      {% if current_primary %}
-        <p>Current primary category: <strong>{{ current_primary.name }}</strong></p>
-      {% else %}
-        <p class="meta">No primary category chosen. Your weighted all-category summary is shown as your overall.</p>
-      {% endif %}
-      <form method="post" action="{% url 'ratings:set_primary' subject.slug %}">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.path }}">
-        {{ primary_form.as_p }}
-        <button class="button" type="submit">SAVE PRIMARY</button>
-      </form>
-    </section>
+  <h2>Items</h2>
+  {% if item_rows %}
+    <ul class="item-list">
+      {% for row in item_rows %}
+        <li>
+          <a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a>
+          {% if row.summary.overall is not None %}
+            <span class="badge">Overall {{ row.summary.overall|percent }}</span>
+          {% else %}
+            <span class="meta">No ratings yet</span>
+          {% endif %}
+          <span class="meta">added by {{ row.item.created_by.username }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="meta">No items yet.
+      {% if user.is_authenticated %}<a href="{% url 'ratings:item_create' subject.slug %}">Add the first item</a>.{% endif %}
+    </p>
   {% endif %}
 
   <h2>Categories</h2>
@@ -83,24 +87,20 @@
     </p>
   {% endif %}
 
-  <h2>Items</h2>
-  {% if item_rows %}
-    <ul class="item-list">
-      {% for row in item_rows %}
-        <li>
-          <a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a>
-          {% if row.summary.overall is not None %}
-            <span class="badge">Overall {{ row.summary.overall|percent }}</span>
-          {% else %}
-            <span class="meta">No ratings yet</span>
-          {% endif %}
-          <span class="meta">added by {{ row.item.created_by.username }}</span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="meta">No items yet.
-      {% if user.is_authenticated %}<a href="{% url 'ratings:item_create' subject.slug %}">Add the first item</a>.{% endif %}
-    </p>
+  {% if user.is_authenticated and primary_form %}
+    <section class="panel">
+      <h2>Your overall category for {{ subject.name }}</h2>
+      {% if current_primary %}
+        <p>Current primary category: <strong>{{ current_primary.name }}</strong></p>
+      {% else %}
+        <p class="meta">No primary category chosen. Your weighted all-category summary is shown as your overall.</p>
+      {% endif %}
+      <form method="post" action="{% url 'ratings:set_primary' subject.slug %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+        {{ primary_form.as_p }}
+        <button class="button" type="submit">SAVE PRIMARY</button>
+      </form>
+    </section>
   {% endif %}
 {% endblock %}

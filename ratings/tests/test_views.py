@@ -201,6 +201,14 @@ class ContentViewTests(AppTestCase):
         super().setUp()
         self.client.force_login(self.alice)
 
+    def test_subject_page_orders_items_under_actions_and_above_categories(self):
+        response = self.client.get(
+            reverse('ratings:subject_detail', args=['movie'])
+        )
+        html = response.content.decode()
+        self.assertLess(html.index('+ ADD ITEM'), html.index('<h2>Items</h2>'))
+        self.assertLess(html.index('<h2>Items</h2>'), html.index('<h2>Categories</h2>'))
+
     def test_owner_can_create_and_edit_item(self):
         response = self.client.post(
             reverse('ratings:item_create', args=['movie']),
