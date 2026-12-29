@@ -612,6 +612,7 @@ def item_create(request, slug):
                     select_form.cleaned_data['name'],
                     select_form.cleaned_data['external_url'],
                     select_form.cleaned_data['external_id'],
+                    select_form.cleaned_data['image_url'],
                 )
             except ValidationError as error:
                 _add_service_errors(select_form, error)

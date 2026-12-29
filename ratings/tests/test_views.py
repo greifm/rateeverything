@@ -1108,6 +1108,7 @@ class ItemSearchViewTests(AppTestCase):
                 'external_url': 'https://www.themoviedb.org/movie/578',
                 'external_id': '578',
                 'subtitle': '1975 · movie',
+                'image_url': 'https://image.tmdb.org/t/p/w185/jaws.jpg',
             }
         ]
         self.client.force_login(self.alice)
@@ -1126,14 +1127,21 @@ class ItemSearchViewTests(AppTestCase):
                     'external_url': 'https://www.themoviedb.org/movie/578',
                     'external_id': '578',
                     'query': 'Jaws',
+                    'image_url': 'https://image.tmdb.org/t/p/w185/jaws.jpg',
                 },
             )
         item = Item.objects.get(name='Jaws (1975)')
         self.assertRedirects(response, item.get_absolute_url())
         self.assertEqual(item.external_id, '578')
         self.assertEqual(item.external_url, 'https://www.themoviedb.org/movie/578')
+        self.assertEqual(
+            item.main_image_url,
+            'https://image.tmdb.org/t/p/w185/jaws.jpg',
+        )
         detail = self.client.get(item.get_absolute_url())
         self.assertNotContains(detail, 'themoviedb.org/movie/578')
+        self.assertContains(detail, 'class="item-poster"')
+        self.assertContains(detail, 'https://image.tmdb.org/t/p/w185/jaws.jpg')
 
     def test_cafe_search_result_rendering(self):
         results = [
@@ -1184,6 +1192,7 @@ class ItemSearchViewTests(AppTestCase):
         detail = self.client.get(item.get_absolute_url())
         self.assertContains(detail, 'INCOMPLETE')
         self.assertContains(detail, 'could not be matched')
+        self.assertNotContains(detail, 'class="item-poster"')
         subject_page = self.client.get(
             reverse('ratings:subject_detail', args=['cafe'])
         )

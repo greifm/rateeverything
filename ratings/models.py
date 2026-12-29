@@ -87,6 +87,11 @@ class Item(SoftDeleteModel):
         db_index=True,
         help_text='Created without an external reference because no search result matched.',
     )
+    main_image_url = models.URLField(
+        max_length=500,
+        blank=True,
+        help_text='Small main image URL stored once from the external database.',
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

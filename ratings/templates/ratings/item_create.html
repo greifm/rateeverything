@@ -46,6 +46,7 @@
             <input type="hidden" name="suburb" value="{{ suburb }}">
             <input type="hidden" name="external_url" value="{{ result.external_url }}">
             <input type="hidden" name="external_id" value="{{ result.external_id }}">
+            <input type="hidden" name="image_url" value="{{ result.image_url|default:'' }}">
             <div class="field">
               <label for="id-name-{{ forloop.counter0 }}">Name</label>
               <input

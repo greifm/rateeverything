@@ -105,6 +105,7 @@ class ItemSelectForm(forms.Form):
     external_id = forms.CharField(
         max_length=255, required=False, widget=forms.HiddenInput
     )
+    image_url = forms.URLField(required=False, widget=forms.HiddenInput)
     query = forms.CharField(
         max_length=200, required=False, widget=forms.HiddenInput
     )

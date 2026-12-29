@@ -105,6 +105,20 @@ def _clean_external_url(value):
     return value
 
 
+def _clean_optional_url(value, field='main_image_url', label='Image URL'):
+    value = (value or '').strip()
+    if not value:
+        return ''
+    if len(value) > 500:
+        raise ValidationError({field: f'{label} is too long.'})
+    validator = URLValidator()
+    try:
+        validator(value)
+    except ValidationError:
+        raise ValidationError({field: f'Enter a valid {label.lower()}.'})
+    return value
+
+
 def record_event(
     *,
     actor,
@@ -492,12 +506,20 @@ def soft_delete_rating_system(user, system):
 # ---------------------------------------------------------------------------
 
 
-def create_item(user, subject, name, external_url, external_id=''):
+def create_item(
+    user,
+    subject,
+    name,
+    external_url,
+    external_id='',
+    main_image_url='',
+):
     _require_authenticated(user)
     if subject.is_deleted:
         raise ValidationError('That subject has been deleted.')
     name = _clean_name(name, label='Item name')
     external_url = _clean_external_url(external_url)
+    main_image_url = _clean_optional_url(main_image_url)
     if Item.objects.filter(subject=subject, name__iexact=name).exists():
         raise ValidationError({'name': 'An item with that name already exists.'})
     with transaction.atomic():
@@ -506,6 +528,7 @@ def create_item(user, subject, name, external_url, external_id=''):
             name=name,
             external_url=external_url,
             external_id=(external_id or '')[:255],
+            main_image_url=main_image_url,
             created_by=user,
         )
         record_event(

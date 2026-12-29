@@ -3,24 +3,29 @@
 {% block title %}{{ item.name }} · RateEverything{% endblock %}
 {% block content %}
   <nav class="crumbs"><a href="{% url 'ratings:subject_detail' item.subject.slug %}">{{ item.subject.name }}</a> / {{ item.name }}</nav>
-  <header>
-    <h1>{{ item.name }} {% include "ratings/_item_badge.html" %}</h1>
-    {% if item.is_incomplete %}
-      <p class="callout">This item is marked incomplete because it could not be matched in the external database.</p>
+  <header class="item-header">
+    {% if item.main_image_url and item.subject.slug == "movie" %}
+      <img class="item-poster" src="{{ item.main_image_url }}" alt="Main image for {{ item.name }}" loading="lazy">
     {% endif %}
-    <p class="meta">
-      Added by <a href="{% url 'ratings:user_public' item.created_by.username %}">{{ item.created_by.username }}</a>
-      · <a href="{% url 'ratings:item_history' item.pk %}">History</a>
-    </p>
-    {% if can_edit_item %}
-      <div class="actions">
-        <a class="button small" href="{% url 'ratings:item_edit' item.pk %}">EDIT ITEM</a>
-        <form method="post" action="{% url 'ratings:item_delete' item.pk %}" onsubmit="return confirm('Delete this item? It and its ratings will be hidden until a superuser restores it.');">
-          {% csrf_token %}
-          <button class="button small danger" type="submit">DELETE ITEM</button>
-        </form>
-      </div>
-    {% endif %}
+    <div class="item-header-text">
+      <h1>{{ item.name }} {% include "ratings/_item_badge.html" %}</h1>
+      {% if item.is_incomplete %}
+        <p class="callout">This item is marked incomplete because it could not be matched in the external database.</p>
+      {% endif %}
+      <p class="meta">
+        Added by <a href="{% url 'ratings:user_public' item.created_by.username %}">{{ item.created_by.username }}</a>
+        · <a href="{% url 'ratings:item_history' item.pk %}">History</a>
+      </p>
+      {% if can_edit_item %}
+        <div class="actions">
+          <a class="button small" href="{% url 'ratings:item_edit' item.pk %}">EDIT ITEM</a>
+          <form method="post" action="{% url 'ratings:item_delete' item.pk %}" onsubmit="return confirm('Delete this item? It and its ratings will be hidden until a superuser restores it.');">
+            {% csrf_token %}
+            <button class="button small danger" type="submit">DELETE ITEM</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
   </header>
 
   <section class="overall-card">

@@ -72,6 +72,12 @@ class TmdbMovieProvider(SearchProvider):
             title = movie.get('title') or movie.get('original_title') or 'Untitled'
             year = (movie.get('release_date') or '')[:4]
             name = f'{title} ({year})' if year else title
+            poster_path = movie.get('poster_path') or ''
+            image_url = (
+                f'https://image.tmdb.org/t/p/w185{poster_path}'
+                if poster_path
+                else ''
+            )
             results.append(
                 {
                     'name': name[:200],
@@ -80,6 +86,7 @@ class TmdbMovieProvider(SearchProvider):
                     ),
                     'external_id': str(movie['id']),
                     'subtitle': f'{year or "unknown year"} · movie',
+                    'image_url': image_url,
                 }
             )
         return results

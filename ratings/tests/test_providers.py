@@ -34,6 +34,7 @@ class ProviderTests(TestCase):
                     'title': 'Fight Club',
                     'original_title': 'Fight Club',
                     'release_date': '1999-10-15',
+                    'poster_path': '/poster.jpg',
                 }
             ]
         }
@@ -45,6 +46,10 @@ class ProviderTests(TestCase):
         self.assertEqual(result['external_url'], 'https://www.themoviedb.org/movie/550')
         self.assertEqual(result['external_id'], '550')
         self.assertIn('1999', result['subtitle'])
+        self.assertEqual(
+            result['image_url'],
+            'https://image.tmdb.org/t/p/w185/poster.jpg',
+        )
 
     def test_nominatim_search_parses_results(self):
         payload = [
