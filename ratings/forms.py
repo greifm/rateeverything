@@ -12,6 +12,7 @@ from .models import (
     Item,
     RatingSystem,
     RatingSystemVersion,
+    Subject,
     UserProfile,
 )
 
@@ -80,6 +81,23 @@ class ItemSearchForm(forms.Form):
         ),
     )
 
+    def __init__(self, *args, subject=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if subject is not None and subject.provider == Subject.Provider.NOMINATIM:
+            self.fields['query'].label = 'Cafe name'
+            self.fields['query'].widget.attrs['placeholder'] = 'e.g. Lisa Cafe'
+            self.fields['suburb'] = forms.CharField(
+                max_length=200,
+                required=False,
+                label='Suburb',
+                widget=forms.TextInput(
+                    attrs={'placeholder': 'e.g. Brunswick'}
+                ),
+            )
+        else:
+            self.fields['query'].label = 'Movie title'
+            self.fields['query'].widget.attrs['placeholder'] = 'e.g. Jaws'
+
 
 class ItemSelectForm(forms.Form):
     name = forms.CharField(max_length=200, label='Name')
@@ -88,6 +106,9 @@ class ItemSelectForm(forms.Form):
         max_length=255, required=False, widget=forms.HiddenInput
     )
     query = forms.CharField(
+        max_length=200, required=False, widget=forms.HiddenInput
+    )
+    suburb = forms.CharField(
         max_length=200, required=False, widget=forms.HiddenInput
     )
 

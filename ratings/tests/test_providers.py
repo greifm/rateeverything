@@ -57,12 +57,27 @@ class ProviderTests(TestCase):
             }
         ]
         with patch('ratings.providers._http_get_json', return_value=payload):
-            results = providers.search_subject(self.cafe, 'Lisa Cafe Brunswick')
+            results = providers.search_subject(self.cafe, 'Lisa Cafe', suburb='Brunswick')
         self.assertEqual(len(results), 1)
         result = results[0]
         self.assertEqual(result['name'], 'Lisa Cafe, Brunswick')
         self.assertEqual(result['external_url'], 'https://www.openstreetmap.org/node/123')
         self.assertEqual(result['external_id'], 'node/123')
+        self.assertEqual(result['address'], 'Lisa Cafe, Brunswick, Victoria, Australia')
+        self.assertEqual(result['subtitle'], 'Lisa Cafe, Brunswick, Victoria, Australia')
+
+    def test_nominatim_combines_name_and_suburb_in_query(self):
+        from django.conf import settings
+
+        payload = []
+        with patch('ratings.providers._http_get_json', return_value=payload) as mock:
+            providers.search_subject(self.cafe, 'Lisa Cafe', suburb='Brunswick')
+        url = mock.call_args.args[0]
+        self.assertIn('q=Lisa+Cafe%2C+Brunswick', url)
+        self.assertEqual(
+            mock.call_args.kwargs['headers']['User-Agent'],
+            settings.NOMINATIM_USER_AGENT,
+        )
 
     @override_settings(TMDB_API_KEY='')
     def test_tmdb_missing_key_raises(self):

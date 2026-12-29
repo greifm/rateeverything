@@ -35,7 +35,7 @@ ALLOWED_HOSTS = env('ALLOWED_HOSTS')
 TMDB_API_KEY = env('TMDB_API_KEY', default='')
 NOMINATIM_USER_AGENT = env(
     'NOMINATIM_USER_AGENT',
-    default='RateEverything/0.1 (contact: change-me@example.com)',
+    default='RateEverything/0.1 (+https://rateeverything.invalid)',
 )
 PROVIDER_SEARCH_LIMIT = env.int('PROVIDER_SEARCH_LIMIT', default=8)
 PROVIDER_TIMEOUT = env.int('PROVIDER_TIMEOUT', default=5)

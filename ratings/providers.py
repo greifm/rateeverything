@@ -52,7 +52,7 @@ class TmdbMovieProvider(SearchProvider):
     def configured(self):
         return bool(settings.TMDB_API_KEY)
 
-    def search(self, query, limit=None):
+    def search(self, query, limit=None, **kwargs):
         if not settings.TMDB_API_KEY:
             raise ProviderError('TMDB_API_KEY is not configured.')
         limit = limit or settings.PROVIDER_SEARCH_LIMIT
@@ -95,15 +95,16 @@ class NominatimCafeProvider(SearchProvider):
     def configured(self):
         return bool(settings.NOMINATIM_USER_AGENT)
 
-    def search(self, query, limit=None):
+    def search(self, query, limit=None, suburb='', **kwargs):
         if not settings.NOMINATIM_USER_AGENT:
             raise ProviderError('NOMINATIM_USER_AGENT is not configured.')
         self._throttle()
         limit = limit or settings.PROVIDER_SEARCH_LIMIT
+        q = f'{query}, {suburb}'.strip(', ') if suburb else query
         params = {
             'format': 'json',
             'limit': limit,
-            'q': query,
+            'q': q,
             'addressdetails': 1,
             'accept-language': 'en',
         }
@@ -133,6 +134,7 @@ class NominatimCafeProvider(SearchProvider):
             )
             osm_type = place.get('osm_type')
             osm_id = place.get('osm_id')
+            address = (place.get('display_name') or '').strip()
             results.append(
                 {
                     'name': display_name.strip()[:200],
@@ -140,7 +142,8 @@ class NominatimCafeProvider(SearchProvider):
                         f'https://www.openstreetmap.org/{osm_type}/{osm_id}'
                     ),
                     'external_id': f'{osm_type}/{osm_id}',
-                    'subtitle': (place.get('display_name') or '')[:255],
+                    'subtitle': address[:255],
+                    'address': address[:255],
                 }
             )
         return results
@@ -183,5 +186,5 @@ def provider_info(subject):
     }
 
 
-def search_subject(subject, query, limit=None):
-    return get_provider(subject).search(query, limit=limit)
+def search_subject(subject, query, limit=None, **kwargs):
+    return get_provider(subject).search(query, limit=limit, **kwargs)

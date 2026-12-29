@@ -19,9 +19,11 @@
       {{ search_form.query.label_tag }}
       <div class="search-row">
         {{ search_form.query }}
+        {% if show_suburb %}{{ search_form.suburb }}{% endif %}
         <button class="button" type="submit">Search</button>
       </div>
       {{ search_form.query.errors }}
+      {% if show_suburb %}{{ search_form.suburb.errors }}{% endif %}
     </div>
   </form>
 
@@ -41,6 +43,7 @@
           <form method="post">
             {% csrf_token %}
             <input type="hidden" name="query" value="{{ query }}">
+            <input type="hidden" name="suburb" value="{{ suburb }}">
             <input type="hidden" name="external_url" value="{{ result.external_url }}">
             <input type="hidden" name="external_id" value="{{ result.external_id }}">
             <div class="field">
@@ -53,7 +56,7 @@
                 maxlength="200"
               >
             </div>
-            {% if result.subtitle %}<p class="meta">{{ result.subtitle }}</p>{% endif %}
+            {% if result.address %}<p class="meta">Address: {{ result.address }}</p>{% elif result.subtitle %}<p class="meta">{{ result.subtitle }}</p>{% endif %}
             <button class="button" type="submit">Use this item</button>
           </form>
         </li>

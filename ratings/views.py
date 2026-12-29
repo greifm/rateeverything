@@ -69,11 +69,11 @@ def _ensure_editor(user, owner_id):
         raise PermissionDenied
 
 
-def _search_results(subject, query):
+def _search_results(subject, query, suburb=''):
     if not query:
         return [], None
     try:
-        results = providers.search_subject(subject, query)
+        results = providers.search_subject(subject, query, suburb=suburb)
     except providers.ProviderError as error:
         return [], str(error)
     if not results:
@@ -315,6 +315,7 @@ def item_create(request, slug):
     if request.method == 'POST':
         select_form = forms.ItemSelectForm(request.POST)
         query = request.POST.get('query', '')
+        suburb = request.POST.get('suburb', '')
         if select_form.is_valid():
             try:
                 item = services.create_item(
@@ -329,8 +330,10 @@ def item_create(request, slug):
             else:
                 messages.success(request, 'Item added.')
                 return redirect(item)
-        results, search_error = _search_results(subject, query)
-        search_form = forms.ItemSearchForm(initial={'query': query})
+        results, search_error = _search_results(subject, query, suburb)
+        search_form = forms.ItemSearchForm(
+            initial={'query': query, 'suburb': suburb}, subject=subject
+        )
         return render(
             request,
             'ratings/item_create.html',
@@ -342,14 +345,18 @@ def item_create(request, slug):
                 'results': results,
                 'search_error': search_error,
                 'query': query,
+                'suburb': suburb,
+                'show_suburb': 'suburb' in search_form.fields,
             },
         )
 
-    search_form = forms.ItemSearchForm(request.GET or None)
+    search_form = forms.ItemSearchForm(request.GET or None, subject=subject)
     query = ''
+    suburb = ''
     if search_form.is_valid():
         query = search_form.cleaned_data['query']
-    results, search_error = _search_results(subject, query)
+        suburb = search_form.cleaned_data.get('suburb', '')
+    results, search_error = _search_results(subject, query, suburb)
     return render(
         request,
         'ratings/item_create.html',
@@ -361,6 +368,8 @@ def item_create(request, slug):
             'results': results,
             'search_error': search_error,
             'query': query,
+            'suburb': suburb,
+            'show_suburb': 'suburb' in search_form.fields,
         },
     )
 

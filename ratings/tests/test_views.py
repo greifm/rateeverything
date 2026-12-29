@@ -593,15 +593,22 @@ class ItemSearchViewTests(AppTestCase):
                 'external_url': 'https://www.openstreetmap.org/node/123',
                 'external_id': 'node/123',
                 'subtitle': 'Lisa Cafe, Brunswick, Victoria, Australia',
+                'address': 'Lisa Cafe, Brunswick, Victoria, Australia',
             }
         ]
         self.client.force_login(self.alice)
         url = reverse('ratings:item_create', args=['cafe'])
-        with patch('ratings.providers.search_subject', return_value=results):
-            response = self.client.get(url, {'query': 'Lisa Cafe Brunswick'})
+        with patch(
+            'ratings.providers.search_subject', return_value=results
+        ) as mock:
+            response = self.client.get(
+                url, {'query': 'Lisa Cafe', 'suburb': 'Brunswick'}
+            )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Lisa Cafe, Brunswick')
+        self.assertContains(response, 'Address: Lisa Cafe, Brunswick, Victoria, Australia')
         self.assertContains(response, 'OpenStreetMap')
+        self.assertEqual(mock.call_args.kwargs.get('suburb'), 'Brunswick')
 
     @override_settings(TMDB_API_KEY='')
     def test_missing_provider_config_shows_error(self):
