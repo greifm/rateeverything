@@ -77,3 +77,7 @@ resolve the remaining ambiguities for the first release.
 - Django's built-in admin is the only reporting/moderation surface; there are
   no report/flag tools. Reviews/comments and notifications are not built.
 - The first release is web-only. No API or mobile client.
+- RateEverything is a non-commercial project licensed under GPL-3.0-or-later.
+  Third-party data and services keep their own terms; in particular, TMDB use
+  remains non-commercial unless a commercial agreement is in place, and
+  OpenStreetMap search results retain their ODbL attribution.

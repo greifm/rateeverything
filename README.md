@@ -1,6 +1,6 @@
 # RateEverything
 
-A Django web application for rating things.
+A non-commercial Django web application for rating things.
 
 Product requirements and build assumptions live in
 [`.requirements/`](.requirements/README.md).
@@ -122,3 +122,15 @@ Run the test suite:
 ```bash
 uv run python manage.py test ratings
 ```
+
+## License and non-commercial use
+
+RateEverything is intended as a **non-commercial** project and is licensed under
+the GNU General Public License v3.0 or later (`GPL-3.0-or-later`). See
+[`LICENSE`](LICENSE) for the full license text.
+
+The non-commercial intent is a project statement, not an extra restriction on
+the GPL license. Third-party data and services keep their own terms: movie
+search uses TMDB (non-commercial use unless a commercial TMDB agreement is in
+place) and cafe search uses OpenStreetMap Nominatim data (© OpenStreetMap
+contributors, ODbL).
