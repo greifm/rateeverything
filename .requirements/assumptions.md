@@ -71,14 +71,44 @@ resolve the remaining ambiguities for the first release.
   Ties are broken by descending item id. Soft-deleted ratings/categories and
   soft-deleted items do not contribute.
 
+## Lists and rankings
+
+- User-created lists are public and owner-managed. A list can contain items
+  from any subject; adding/removing items is soft-deletable and logged to
+  history. List add/remove events also attach to the item so they appear in
+  item history and the recent-changes feed.
+- Automatic top lists recompute live. Global and per-subject top lists rank
+  active items with at least one active rating by cross-user normalised overall
+  score (ties: rating count descending, then item name). Per-user top lists use
+  that user's own overall score for the item. User top lists also appear grouped
+  by subject.
+
+## Home dashboard and profiles
+
+- Home "hot" rankings use active rating count as engagement, with latest item
+  creation/edit/rating time as the tie-breaker. The hottest subject is the
+  subject with the most active ratings across its items, then item count, then
+  name. The home page also shows top 5 items per subject (top-rated overall),
+  community counts, recently active items, and the 15 most recent public events;
+  the recent-changes feed refreshes every 20 seconds.
+- Profiles show active public rating, distinct rated-item, and list counts;
+  automatic top lists per subject with the user's score, cross-user average,
+  rating count, and difference (user score minus average); the user's lists;
+  the 10 most recent active ratings; and the 10 most recent public events.
+- The advanced item table is public and sortable by item, subject, my rating,
+  average, difference, rating count, or last activity, optionally filtered by
+  subject. "My rating" and "difference" require a signed-in user; missing
+  values sort last. The difference is the signed-in user's overall minus the
+  cross-user average.
+
 ## Location, history, and delivery
 
 - User country uses a country choice field; state is optional free text. Both
   are private and editable on a profile page. No location is inferred, and
   there is no cafe state ordering.
-- Public history covers items, categories, rating systems, ratings, and
-  primary-category choices. Delete/restore events are administrative and not
-  public. User profile changes are not public history.
+- Public history covers items, categories, rating systems, ratings,
+  primary-category choices, and user lists. Delete/restore events are
+  administrative and not public. User profile changes are not public history.
 - Soft deletion is represented by `is_deleted` on every app model; built-in
   Django auth/admin models keep their native deletion. Restores happen in the
   Django admin as the superuser.

@@ -32,6 +32,18 @@ Product requirements and build assumptions live in
   activity: item creation/editing or an active rating being created/edited.
 - One current rating per user, item, and category with edit history, plus a
   per-user primary category and normalised weighted summaries.
+- Public user-created lists ("geeklists") that can collect items from any
+  subject; owners add and remove items. The lists area also provides automatic
+  top lists across all users, per subject, and for each user.
+- A home dashboard with community stats, hottest items and hottest subject by
+  active-rating engagement, top 5 items per subject, recently active items, and
+  a recent-changes feed that refreshes automatically.
+- Public profiles with rating/item/list stats, automatic top lists per subject
+  (user rating, average, difference), recent ratings, recent activity, and
+  their lists.
+- An advanced sortable item table with subject filtering and columns for item,
+  subject, my rating, average rating, difference, rating count, and last
+  activity.
 - Copy any category or rating system with "Reimplemented from {username}"
   attribution; only creators can edit or delete their content.
 - Public item and user history, soft deletion via `is_deleted`, and
