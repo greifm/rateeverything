@@ -29,6 +29,7 @@
         {% for subject in nav_subjects %}
           <a href="{{ subject.get_absolute_url }}">{{ subject.name|upper }}</a>
         {% endfor %}
+        <a href="{% url 'lists:home' %}">LISTS</a>
         <a href="{% url 'ratings:rating_system_list' %}">SYSTEMS</a>
       </nav>
       <div class="status" aria-hidden="true"><span class="status-dot">●</span> SYS.READY</div>

@@ -1,0 +1,31 @@
+{% extends "ratings/base.html" %}
+{% block title %}Top lists · RateEverything{% endblock %}
+{% block content %}
+  <nav class="crumbs"><a href="{% url 'lists:home' %}">Lists</a> / Top lists</nav>
+  <h1>Top lists</h1>
+  <p>Automatic rankings across all users, based on normalised overall scores.</p>
+
+  <h2>Top items — all users</h2>
+  {% include "lists/_top_table.html" with rows=global_top %}
+
+  <h2>Top items by subject</h2>
+  {% for subject_list in subject_lists %}
+    <h3>{{ subject_list.subject.name }}</h3>
+    {% include "lists/_top_table.html" with rows=subject_list.items %}
+  {% endfor %}
+
+  <h2>Top lists by user</h2>
+  {% if top_users %}
+    <ul class="item-list">
+      {% for member in top_users %}
+        <li>
+          <a href="{% url 'lists:user_top' member.username %}">{{ member.username }}</a>
+          <span class="meta">{{ member.active_rating_count }} rating{{ member.active_rating_count|pluralize }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="meta">No users have rated anything yet.</p>
+  {% endif %}
+  <p><a class="button" href="{% url 'lists:home' %}">Back to lists</a></p>
+{% endblock %}

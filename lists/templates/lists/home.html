@@ -1,0 +1,63 @@
+{% extends "ratings/base.html" %}
+{% block title %}Lists · RateEverything{% endblock %}
+{% block content %}
+  <h1>Lists</h1>
+  <p>User-created geeklists plus automatic top lists from the community.</p>
+  <div class="actions">
+    {% if user.is_authenticated %}
+      <a class="button" href="{% url 'lists:list_create' %}">+ NEW LIST</a>
+    {% endif %}
+    <a class="button" href="{% url 'lists:top' %}">ALL TOP LISTS</a>
+  </div>
+
+  {% if user.is_authenticated %}
+    <h2>My lists</h2>
+    {% if my_lists %}
+      <ul class="card-list">
+        {% for user_list in my_lists %}
+          <li class="card">
+            <h3>
+              <a href="{{ user_list.get_absolute_url }}">{{ user_list.name }}</a>
+              <span class="badge">{{ user_list.active_item_count }} item{{ user_list.active_item_count|pluralize }}</span>
+            </h3>
+            {% if user_list.description %}<p>{{ user_list.description }}</p>{% endif %}
+            <p class="meta">Updated {{ user_list.updated_at|date:"Y-m-d H:i" }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="meta">No lists yet. <a href="{% url 'lists:list_create' %}">Create your first list</a>.</p>
+    {% endif %}
+  {% endif %}
+
+  <h2>Public lists</h2>
+  {% if public_lists %}
+    <ul class="card-list">
+      {% for user_list in public_lists %}
+        <li class="card">
+          <h3>
+            <a href="{{ user_list.get_absolute_url }}">{{ user_list.name }}</a>
+            <span class="badge">{{ user_list.active_item_count }} item{{ user_list.active_item_count|pluralize }}</span>
+          </h3>
+          {% if user_list.description %}<p>{{ user_list.description }}</p>{% endif %}
+          <p class="meta">
+            by <a href="{% url 'ratings:user_public' user_list.owner.username %}">{{ user_list.owner.username }}</a>
+            · updated {{ user_list.updated_at|date:"Y-m-d H:i" }}
+          </p>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="meta">No user lists have been created yet.</p>
+  {% endif %}
+
+  <h2>Top lists across all users</h2>
+  {% include "lists/_top_table.html" with rows=top_items %}
+
+  <h2>Top 5 by subject</h2>
+  {% for subject_list in subject_lists %}
+    <h3>{{ subject_list.subject.name }}</h3>
+    {% include "lists/_top_table.html" with rows=subject_list.items %}
+  {% endfor %}
+  <p class="meta"><a href="{% url 'lists:top' %}">See full top lists →</a></p>
+{% endblock %}

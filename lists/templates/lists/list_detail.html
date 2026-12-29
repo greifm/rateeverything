@@ -1,0 +1,84 @@
+{% extends "ratings/base.html" %}
+{% load ratings_tags %}
+{% block title %}{{ user_list.name }} · Lists{% endblock %}
+{% block content %}
+  <nav class="crumbs"><a href="{% url 'lists:home' %}">Lists</a> / {{ user_list.name }}</nav>
+  <h1>{{ user_list.name }}</h1>
+  <p class="meta">
+    by <a href="{% url 'ratings:user_public' user_list.owner.username %}">{{ user_list.owner.username }}</a>
+    · updated {{ user_list.updated_at|date:"Y-m-d H:i" }}
+  </p>
+  {% if user_list.description %}<p>{{ user_list.description }}</p>{% endif %}
+
+  {% if can_edit %}
+    <div class="actions">
+      <a class="button" href="{% url 'lists:list_edit' user_list.pk %}">EDIT LIST</a>
+      <form method="post" action="{% url 'lists:list_delete' user_list.pk %}" onsubmit="return confirm('Delete this list? It will be hidden until a superuser restores it.');">
+        {% csrf_token %}
+        <button class="button danger" type="submit">DELETE LIST</button>
+      </form>
+    </div>
+  {% endif %}
+
+  <h2>Items</h2>
+  {% if rows %}
+    <table class="table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Item</th>
+          <th>Subject</th>
+          <th>Average</th>
+          <th>Ratings</th>
+          {% if can_edit %}<th>Actions</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a></td>
+            <td>{{ row.item.subject.name }}</td>
+            <td>{% if row.summary.overall is not None %}{{ row.summary.overall|percent }}{% else %}—{% endif %}</td>
+            <td>{{ row.summary.rating_count }}</td>
+            {% if can_edit %}
+              <td>
+                <form method="post" action="{% url 'lists:list_remove_item' user_list.pk row.item.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.path }}">
+                  <button class="button small danger" type="submit">REMOVE</button>
+                </form>
+              </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="meta">This list has no items yet.</p>
+  {% endif %}
+
+  {% if can_edit %}
+    <section class="panel">
+      <h2>Add an item</h2>
+      {% if available_items %}
+        <form method="post" action="{% url 'lists:add_item' %}">
+          {% csrf_token %}
+          <input type="hidden" name="list" value="{{ user_list.pk }}">
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <div class="field">
+            <label for="id_item">Item</label>
+            <select name="item" id="id_item">
+              {% for item in available_items %}
+                <option value="{{ item.pk }}">{{ item.name }} ({{ item.subject.name }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button class="button" type="submit">ADD ITEM</button>
+        </form>
+      {% else %}
+        <p class="meta">No available items left to add.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

@@ -138,6 +138,30 @@
         </section>
       {% endif %}
 
+      {% if user.is_authenticated %}
+        <section class="panel">
+          <h2>Lists</h2>
+          {% if user_lists %}
+            <form method="post" action="{% url 'lists:add_item' %}">
+              {% csrf_token %}
+              <input type="hidden" name="item" value="{{ item.pk }}">
+              <input type="hidden" name="next" value="{{ request.path }}">
+              <div class="field">
+                <label for="id_list">Add to list</label>
+                <select name="list" id="id_list">
+                  {% for user_list in user_lists %}
+                    <option value="{{ user_list.pk }}">{{ user_list.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <button class="button small" type="submit">ADD TO LIST</button>
+            </form>
+          {% else %}
+            <p class="meta"><a href="{% url 'lists:list_create' %}">Create a list</a> to collect items.</p>
+          {% endif %}
+        </section>
+      {% endif %}
+
       <section class="panel">
         <h2>User overalls</h2>
         {% if user_overall_rows %}

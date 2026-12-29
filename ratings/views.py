@@ -309,6 +309,7 @@ def item_detail(request, pk):
 
     primary_form = None
     current_primary = None
+    user_lists = []
     if request.user.is_authenticated and categories:
         primary_form = forms.PrimaryCategoryForm(
             subject=item.subject,
@@ -316,6 +317,14 @@ def item_detail(request, pk):
             categories=category_queryset,
         )
         current_primary = services.get_primary_category(request.user, item.subject)
+    if request.user.is_authenticated:
+        from lists.models import UserList
+
+        user_lists = list(
+            UserList.objects.filter(
+                owner=request.user, is_deleted=False
+            ).order_by('name')
+        )
 
     return render(
         request,
@@ -328,6 +337,7 @@ def item_detail(request, pk):
             'user_overall_rows': user_overall_rows,
             'primary_form': primary_form,
             'current_primary': current_primary,
+            'user_lists': user_lists,
             'can_edit_item': request.user.is_authenticated
             and (
                 item.created_by_id == request.user.pk or request.user.is_superuser

@@ -1,0 +1,28 @@
+{% load ratings_tags %}
+{% if rows %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Item</th>
+        <th>Score</th>
+        <th>Ratings</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td>
+            <a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a>
+            <span class="meta">· {{ row.item.subject.name }}</span>
+          </td>
+          <td>{{ row.score|percent }}</td>
+          <td>{{ row.rating_count }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="meta">No rated items yet.</p>
+{% endif %}

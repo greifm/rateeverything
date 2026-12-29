@@ -1,0 +1,19 @@
+{% extends "ratings/base.html" %}
+{% block title %}{% if user_list %}Edit {{ user_list.name }}{% else %}New list{% endif %} · Lists{% endblock %}
+{% block content %}
+  <nav class="crumbs"><a href="{% url 'lists:home' %}">Lists</a> / {% if user_list %}{{ user_list.name }}{% else %}New list{% endif %}</nav>
+  <h1>{% if user_list %}Edit list{% else %}New list{% endif %}</h1>
+  <p class="meta">Lists are public and can contain items from any subject.</p>
+  <form method="post">
+    {% csrf_token %}
+    {% include "ratings/_form_fields.html" %}
+    <div class="actions">
+      <button class="button" type="submit">SAVE LIST</button>
+      {% if user_list %}
+        <a class="button" href="{{ user_list.get_absolute_url }}">Cancel</a>
+      {% else %}
+        <a class="button" href="{% url 'lists:home' %}">Cancel</a>
+      {% endif %}
+    </div>
+  </form>
+{% endblock %}

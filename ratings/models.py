@@ -457,6 +457,7 @@ class AuditEvent(SoftDeleteModel):
         ITEM = 'item', 'Item'
         CATEGORY = 'category', 'Category'
         CATEGORY_SELECTION = 'category_selection', 'Category selection'
+        USER_LIST = 'user_list', 'User list'
         RATING_SYSTEM = 'rating_system', 'Rating system'
         RATING = 'rating', 'Rating'
         PRIMARY_CATEGORY = 'primary_category', 'Primary category'

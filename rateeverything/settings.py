@@ -47,6 +47,7 @@ PROVIDER_THROTTLE_SECONDS = env.int('PROVIDER_THROTTLE_SECONDS', default=1)
 INSTALLED_APPS = [
     'django_countries',
     'ratings.apps.RatingsConfig',
+    'lists.apps.ListsConfig',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
