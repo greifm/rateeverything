@@ -178,6 +178,49 @@ class PublicViewTests(AppTestCase):
         names = [item.name for item in response.context['recent_items']]
         self.assertEqual(names[:2], ['Jaws 1993', 'Aaa Older'])
 
+    def test_home_dashboard_has_hot_and_top_lists(self):
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        response = self.client.get(reverse('ratings:home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['hot_subject'].slug, 'movie')
+        self.assertEqual(
+            response.context['hot_items'][0]['item'].name, 'Jaws 1993'
+        )
+        by_subject = {
+            row['subject'].slug: row['items']
+            for row in response.context['top_by_subject']
+        }
+        self.assertEqual(
+            [row['item'].name for row in by_subject['movie']],
+            ['Jaws 1993'],
+        )
+        self.assertEqual(response.context['stats']['ratings'], 1)
+        self.assertContains(response, 'Hottest items')
+        self.assertContains(response, 'Hot subject: Movie')
+        self.assertContains(response, 'Top 5 by subject')
+        self.assertContains(response, 'Recent changes')
+        self.assertContains(response, 'id="activity-feed"')
+
+    def test_recent_activity_fragment(self):
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        response = self.client.get(
+            reverse('ratings:recent_activity_fragment')
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Rated Story on &quot;Jaws 1993&quot;')
+
 
 class PermissionViewTests(AppTestCase):
     def setUp(self):

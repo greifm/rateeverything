@@ -8,9 +8,74 @@
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
     </pre>
     <h1 class="hero-title"><span class="typewriter">Rate everything, together.</span><span class="caret">▌</span></h1>
-    <p>Browse the things people rate, create shared categories and versioned rating systems, and keep a public history of every change.</p>
-    <p class="meta" style="margin-top:.6rem">RED = action &amp; headings · GREEN = data &amp; links · keep it minimal.</p>
+    <p>Browse the things people rate, create shared categories and versioned rating systems, build lists, and keep a public history of every change.</p>
   </section>
+
+  <div class="grid">
+    <article class="card"><h3>{{ stats.items }}</h3><p class="meta">ITEMS</p></article>
+    <article class="card"><h3>{{ stats.ratings }}</h3><p class="meta">RATINGS</p></article>
+    <article class="card"><h3>{{ stats.lists }}</h3><p class="meta">LISTS</p></article>
+    <article class="card"><h3>{{ stats.users }}</h3><p class="meta">USERS</p></article>
+  </div>
+
+  <div class="two-col">
+    <section>
+      <h2>Hottest items <span class="meta">// most engaged</span></h2>
+      {% if hot_items %}
+        <table class="table">
+          <thead><tr><th>#</th><th>Item</th><th>Subject</th><th>Ratings</th></tr></thead>
+          <tbody>
+            {% for row in hot_items %}
+              <tr>
+                <td>{{ forloop.counter }}</td>
+                <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a></td>
+                <td>{{ row.item.subject.name }}</td>
+                <td>{{ row.rating_count }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="meta">No ratings yet. Add the first item and rate it.</p>
+      {% endif %}
+    </section>
+    <aside>
+      {% if hot_subject %}
+        <section class="panel">
+          <h2>Hot subject: {{ hot_subject.name }}</h2>
+          <p class="meta">{{ hot_subject.active_rating_count }} rating{{ hot_subject.active_rating_count|pluralize }} across {{ hot_subject.active_item_count }} item{{ hot_subject.active_item_count|pluralize }}.</p>
+          {% if hot_subject_items %}
+            <table class="table">
+              <thead><tr><th>#</th><th>Item</th><th>Ratings</th></tr></thead>
+              <tbody>
+                {% for row in hot_subject_items %}
+                  <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a></td>
+                    <td>{{ row.rating_count }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <p class="meta">No rated items in this subject yet.</p>
+          {% endif %}
+        </section>
+      {% else %}
+        <section class="panel">
+          <h2>Hot subject</h2>
+          <p class="meta">No ratings yet. Be the first to rate something.</p>
+        </section>
+      {% endif %}
+    </aside>
+  </div>
+
+  <h2>Top 5 by subject</h2>
+  {% for subject_list in top_by_subject %}
+    <h3>{{ subject_list.subject.name }}</h3>
+    {% include "lists/_top_table.html" with rows=subject_list.items %}
+  {% endfor %}
+  <p class="meta"><a href="{% url 'lists:top' %}">See full top lists →</a></p>
 
   <h2>Subjects</h2>
   <div class="grid">
@@ -48,12 +113,32 @@
     </ul>
   {% endif %}
 
-  {% if recent_events %}
-    <h2>Recent public activity <span class="meta">// SYSLOG</span></h2>
+  <h2>Recent changes <span class="meta">// SYSLOG</span></h2>
+  <div id="activity-feed">
     {% include "ratings/_history.html" with events=recent_events %}
-  {% endif %}
+  </div>
+  <p class="meta"><a href="{% url 'lists:home' %}">Browse lists and geeklists →</a></p>
 
   {% if not user.is_authenticated %}
-    <p class="meta">New here? <a href="{% url 'ratings:register' %}">Create an account</a> to add items, categories, rating systems, and ratings.</p>
+    <p class="meta">New here? <a href="{% url 'ratings:register' %}">Create an account</a> to add items, categories, rating systems, lists, and ratings.</p>
   {% endif %}
+
+  <script>
+    (function () {
+      const feed = document.getElementById("activity-feed");
+      if (!feed) return;
+      const url = "{% url 'ratings:recent_activity_fragment' %}";
+      async function refreshFeed() {
+        try {
+          const response = await fetch(url, {
+            headers: {"X-Requested-With": "fetch"}
+          });
+          if (response.ok) feed.innerHTML = await response.text();
+        } catch (error) {
+          /* Keep the last known feed on transient errors. */
+        }
+      }
+      window.setInterval(refreshFeed, 20000);
+    })();
+  </script>
 {% endblock %}

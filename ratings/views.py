@@ -136,6 +136,45 @@ def home(request):
         Item.objects.filter(is_deleted=False, subject__is_deleted=False)
         .select_related('subject')
     )[:8]
+    from lists import services as list_services
+    from lists.models import UserList
+
+    subject_engagement = services.subject_engagement_rows()
+    hot_subject = (
+        subject_engagement[0]
+        if subject_engagement and subject_engagement[0].active_rating_count > 0
+        else None
+    )
+    hot_subject_items = (
+        services.item_engagement_rows(subject=hot_subject, limit=5)
+        if hot_subject is not None
+        else []
+    )
+    hot_items = services.item_engagement_rows(limit=5)
+    top_by_subject = [
+        {
+            'subject': subject,
+            'items': list_services.global_top_items(
+                subject=subject, limit=5
+            ),
+        }
+        for subject in Subject.objects.filter(is_deleted=False).order_by('name')
+    ]
+    stats = {
+        'subjects': Subject.objects.filter(is_deleted=False).count(),
+        'items': Item.objects.filter(
+            is_deleted=False, subject__is_deleted=False
+        ).count(),
+        'ratings': Rating.objects.filter(
+            is_deleted=False,
+            item__is_deleted=False,
+            item__subject__is_deleted=False,
+            category__is_deleted=False,
+            rating_system__is_deleted=False,
+        ).count(),
+        'lists': UserList.objects.filter(is_deleted=False).count(),
+        'users': User.objects.filter(is_active=True).count(),
+    }
     return render(
         request,
         'ratings/home.html',
@@ -143,7 +182,21 @@ def home(request):
             'subjects': subjects,
             'recent_items': recent_items,
             'recent_events': services.public_recent_events(15),
+            'subject_engagement': subject_engagement,
+            'hot_subject': hot_subject,
+            'hot_subject_items': hot_subject_items,
+            'hot_items': hot_items,
+            'top_by_subject': top_by_subject,
+            'stats': stats,
         },
+    )
+
+
+def recent_activity_fragment(request):
+    return render(
+        request,
+        'ratings/_history.html',
+        {'events': services.public_recent_events(15)},
     )
 
 

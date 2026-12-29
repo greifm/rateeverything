@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Count, Max, Q
 
 from .models import (
     MAX_WEIGHT,
@@ -1108,6 +1108,77 @@ def items_by_recent_interaction(items):
         items,
         key=lambda item: (last_activity(item), item.pk),
         reverse=True,
+    )
+
+
+def item_engagement_rows(subject=None, limit=None):
+    """Active items ranked by rating engagement (active rating count)."""
+    rating_filter = Q(
+        ratings__is_deleted=False,
+        ratings__category__is_deleted=False,
+        ratings__rating_system__is_deleted=False,
+    )
+    items = Item.objects.filter(
+        is_deleted=False, subject__is_deleted=False
+    ).select_related('subject')
+    if subject is not None:
+        items = items.filter(subject=subject)
+    items = items.annotate(
+        active_rating_count=Count(
+            'ratings', filter=rating_filter, distinct=True
+        ),
+        last_rating_at=Max('ratings__updated_at', filter=rating_filter),
+    )
+    rows = []
+    for item in items:
+        if item.active_rating_count == 0:
+            continue
+        rows.append(
+            {
+                'item': item,
+                'rating_count': item.active_rating_count,
+                'last_activity': max(
+                    timestamp
+                    for timestamp in (
+                        item.created_at,
+                        item.updated_at,
+                        item.last_rating_at,
+                    )
+                    if timestamp is not None
+                ),
+            }
+        )
+    rows.sort(
+        key=lambda row: (
+            row['rating_count'],
+            row['last_activity'],
+            row['item'].pk,
+        ),
+        reverse=True,
+    )
+    return rows[:limit] if limit else rows
+
+
+def subject_engagement_rows():
+    """Active subjects ranked by active rating engagement."""
+    return list(
+        Subject.objects.filter(is_deleted=False)
+        .annotate(
+            active_item_count=Count(
+                'items', filter=Q(items__is_deleted=False), distinct=True
+            ),
+            active_rating_count=Count(
+                'items__ratings',
+                filter=Q(
+                    items__is_deleted=False,
+                    items__ratings__is_deleted=False,
+                    items__ratings__category__is_deleted=False,
+                    items__ratings__rating_system__is_deleted=False,
+                ),
+                distinct=True,
+            ),
+        )
+        .order_by('-active_rating_count', '-active_item_count', 'name')
     )
 
 

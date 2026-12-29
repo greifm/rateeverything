@@ -936,3 +936,82 @@ class ItemOrderingTests(AppTestCase):
             ],
             [self.jaws.pk, other.pk],
         )
+
+
+class EngagementTests(AppTestCase):
+    def setUp(self):
+        super().setUp()
+        self.great = services.create_item(
+            self.bob, self.movie, 'Great Film', 'https://example.com/great'
+        )
+        self.cafe_category = services.create_category(
+            self.alice, self.cafe, 'Coffee', weight=1
+        )
+        self.cafe_item = services.create_item(
+            self.alice, self.cafe, 'Good Cafe', 'https://example.com/cafe'
+        )
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        services.create_rating(
+            self.bob,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('40'),
+        )
+        services.create_rating(
+            self.alice,
+            self.great,
+            self.story,
+            self.range_system,
+            Decimal('90'),
+        )
+        services.create_rating(
+            self.alice,
+            self.cafe_item,
+            self.cafe_category,
+            self.range_system,
+            Decimal('50'),
+        )
+
+    def test_item_engagement_rows(self):
+        rows = services.item_engagement_rows()
+        self.assertEqual(rows[0]['item'].name, 'Jaws 1993')
+        self.assertEqual(rows[0]['rating_count'], 2)
+        self.assertEqual(
+            {row['item'].name: row['rating_count'] for row in rows},
+            {'Jaws 1993': 2, 'Great Film': 1, 'Good Cafe': 1},
+        )
+        movie_rows = services.item_engagement_rows(subject=self.movie)
+        self.assertEqual(
+            {row['item'].name for row in movie_rows},
+            {'Jaws 1993', 'Great Film'},
+        )
+        self.assertEqual(movie_rows[0]['item'].name, 'Jaws 1993')
+
+    def test_item_engagement_excludes_soft_deleted_ratings(self):
+        rating = services.create_rating(
+            self.bob,
+            self.great,
+            self.story,
+            self.range_system,
+            Decimal('70'),
+        )
+        services.soft_delete_rating(self.bob, rating)
+        rows = services.item_engagement_rows()
+        great = next(
+            row for row in rows if row['item'].pk == self.great.pk
+        )
+        self.assertEqual(great['rating_count'], 1)
+
+    def test_subject_engagement_rows(self):
+        rows = services.subject_engagement_rows()
+        self.assertEqual([subject.slug for subject in rows], ['movie', 'cafe'])
+        self.assertEqual(rows[0].active_rating_count, 3)
+        self.assertEqual(rows[0].active_item_count, 2)
+        self.assertEqual(rows[1].active_rating_count, 1)
