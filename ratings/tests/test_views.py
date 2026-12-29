@@ -207,7 +207,7 @@ class ContentViewTests(AppTestCase):
         )
         html = response.content.decode()
         self.assertLess(html.index('+ ADD ITEM'), html.index('<h2>Items</h2>'))
-        self.assertLess(html.index('<h2>Items</h2>'), html.index('<h2>Categories</h2>'))
+        self.assertLess(html.index('<h2>Items</h2>'), html.index('Categories</h2>'))
 
     def test_owner_can_create_and_edit_item(self):
         response = self.client.post(
@@ -468,6 +468,104 @@ class ContentViewTests(AppTestCase):
         self.assertRedirects(response, self.jaws.get_absolute_url())
         rating.refresh_from_db()
         self.assertTrue(rating.is_deleted)
+
+
+class CategoryAcceptanceViewTests(AppTestCase):
+    def test_subject_page_lists_my_categories_first(self):
+        services.create_category(self.bob, self.movie, 'Zed', weight=1)
+        self.client.force_login(self.bob)
+        response = self.client.get(
+            reverse('ratings:subject_detail', args=['movie'])
+        )
+        names = [
+            row['category'].name
+            for row in response.context['category_rows']
+        ]
+        self.assertEqual(names[0], 'Zed')
+        self.assertEqual(set(names[1:]), {'Acting', 'Story'})
+        self.assertContains(response, 'REMOVE FROM MY CATEGORIES')
+        self.assertContains(response, 'ADD TO MY CATEGORIES')
+
+    def test_item_page_only_shows_accepted_categories(self):
+        services.create_category(self.bob, self.movie, 'Sound', weight=1)
+        item_url = self.jaws.get_absolute_url()
+        response = self.client.get(item_url)
+        for name in ('Story', 'Acting', 'Sound'):
+            self.assertContains(response, name)
+        self.client.force_login(self.alice)
+        response = self.client.get(item_url)
+        self.assertContains(response, 'Story')
+        self.assertContains(response, 'Acting')
+        self.assertNotContains(response, 'Sound')
+        self.client.force_login(self.bob)
+        response = self.client.get(item_url)
+        self.assertContains(response, 'Sound')
+        self.assertNotContains(response, 'Story')
+        self.assertNotContains(response, 'Acting')
+
+    def test_item_page_empty_accepted_state(self):
+        self.client.force_login(self.bob)
+        response = self.client.get(self.jaws.get_absolute_url())
+        self.assertContains(
+            response, "haven't added any Movie categories to your list yet"
+        )
+        self.assertContains(
+            response, 'Choose categories on the Movie page'
+        )
+        self.assertNotContains(response, 'Story')
+        self.assertNotContains(response, 'Acting')
+
+    def test_toggle_category_acceptance_view(self):
+        self.client.force_login(self.bob)
+        url = reverse(
+            'ratings:category_toggle_accept', args=[self.story.pk]
+        )
+        response = self.client.post(
+            url, {'next': self.jaws.get_absolute_url()}
+        )
+        self.assertRedirects(response, self.jaws.get_absolute_url())
+        self.assertIn(
+            self.story.pk,
+            services.accepted_category_ids(self.bob, self.movie),
+        )
+        response = self.client.get(self.jaws.get_absolute_url())
+        self.assertContains(response, 'Story')
+        response = self.client.post(
+            url, {'next': self.jaws.get_absolute_url()}
+        )
+        self.assertRedirects(response, self.jaws.get_absolute_url())
+        self.assertNotIn(
+            self.story.pk,
+            services.accepted_category_ids(self.bob, self.movie),
+        )
+        response = self.client.get(self.jaws.get_absolute_url())
+        self.assertNotContains(response, 'Story')
+
+    def test_item_primary_form_lists_only_accepted_categories(self):
+        services.accept_category(self.bob, self.acting)
+        self.client.force_login(self.bob)
+        response = self.client.get(self.jaws.get_absolute_url())
+        form = response.context['primary_form']
+        self.assertIsNotNone(form)
+        self.assertEqual(
+            list(form.fields['category'].queryset.values_list('name', flat=True)),
+            ['Acting'],
+        )
+
+    def test_item_page_hides_ratings_for_unaccepted_categories(self):
+        services.create_rating(
+            self.bob,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('70'),
+        )
+        self.client.force_login(self.bob)
+        response = self.client.get(self.jaws.get_absolute_url())
+        self.assertNotContains(response, 'Story')
+        services.accept_category(self.bob, self.story)
+        response = self.client.get(self.jaws.get_absolute_url())
+        self.assertContains(response, 'Story')
 
 
 class AccountViewTests(AppTestCase):

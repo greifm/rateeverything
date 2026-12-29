@@ -53,6 +53,11 @@ urlpatterns = [
         name='category_copy',
     ),
     path(
+        'categories/<int:pk>/toggle/',
+        views.category_toggle_accept,
+        name='category_toggle_accept',
+    ),
+    path(
         'rating-systems/',
         views.rating_system_list,
         name='rating_system_list',

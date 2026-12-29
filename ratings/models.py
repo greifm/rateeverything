@@ -144,6 +144,34 @@ class Category(SoftDeleteModel):
         return f'{self.name} ({self.subject.name})'
 
 
+class CategorySelection(SoftDeleteModel):
+    """A user's personal list of categories they use for a subject."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='category_selections',
+    )
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.PROTECT,
+        related_name='selections',
+    )
+
+    class Meta:
+        ordering = ['category__subject__name', 'category__name', 'pk']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'category'],
+                condition=Q(is_deleted=False),
+                name='one_active_selection_per_user_category',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.user.username} accepts {self.category}'
+
+
 class RatingSystem(SoftDeleteModel):
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -428,6 +456,7 @@ class AuditEvent(SoftDeleteModel):
     class EntityType(models.TextChoices):
         ITEM = 'item', 'Item'
         CATEGORY = 'category', 'Category'
+        CATEGORY_SELECTION = 'category_selection', 'Category selection'
         RATING_SYSTEM = 'rating_system', 'Rating system'
         RATING = 'rating', 'Rating'
         PRIMARY_CATEGORY = 'primary_category', 'Primary category'

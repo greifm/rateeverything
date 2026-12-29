@@ -43,7 +43,10 @@
 
   <div class="two-col">
     <section>
-      <h2>Categories</h2>
+      <h2 id="categories">Categories</h2>
+      {% if user.is_authenticated %}
+        <p class="meta"><a href="{% url 'ratings:subject_detail' item.subject.slug %}#categories">Choose which categories to show</a></p>
+      {% endif %}
       {% if category_rows %}
         <table class="table">
           <thead>
@@ -105,12 +108,14 @@
           </tbody>
         </table>
       {% else %}
-        <p class="meta">
-          No categories have been created for {{ item.subject.name }} yet.
-          {% if user.is_authenticated %}
-            <a href="{% url 'ratings:category_create' item.subject.slug %}">Create the first category</a>.
-          {% endif %}
-        </p>
+        {% if user.is_authenticated %}
+          <p class="callout">
+            You haven't added any {{ item.subject.name }} categories to your list yet.
+            <a href="{% url 'ratings:subject_detail' item.subject.slug %}#categories">Choose categories on the {{ item.subject.name }} page</a>.
+          </p>
+        {% else %}
+          <p class="meta">No categories have been created for {{ item.subject.name }} yet.</p>
+        {% endif %}
       {% endif %}
     </section>
 

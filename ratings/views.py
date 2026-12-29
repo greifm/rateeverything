@@ -163,6 +163,17 @@ def subject_detail(request, slug):
             'created_by'
         )
     )
+    accepted_ids = services.accepted_category_ids(request.user, subject)
+    if request.user.is_authenticated:
+        categories.sort(
+            key=lambda category: (
+                category.created_by_id != request.user.pk,
+                category.name.lower(),
+                category.pk,
+            )
+        )
+    else:
+        categories.sort(key=lambda category: (category.name.lower(), category.pk))
     category_rows = [
         {
             'category': category,
@@ -171,15 +182,22 @@ def subject_detail(request, slug):
                 category.created_by_id == request.user.pk
                 or request.user.is_superuser
             ),
+            'is_accepted': category.pk in accepted_ids,
         }
         for category in categories
     ]
     primary_form = None
     current_primary = None
     if request.user.is_authenticated:
-        primary_form = forms.PrimaryCategoryForm(
-            subject=subject, user=request.user
+        accepted_categories = services.accepted_categories_for(
+            request.user, subject
         )
+        if accepted_categories.exists():
+            primary_form = forms.PrimaryCategoryForm(
+                subject=subject,
+                user=request.user,
+                categories=accepted_categories,
+            )
         current_primary = services.get_primary_category(request.user, subject)
     return render(
         request,
@@ -227,11 +245,26 @@ def set_primary(request, slug):
 
 def item_detail(request, pk):
     item = _active_item(pk)
-    categories = list(
-        Category.objects.filter(subject=item.subject, is_deleted=False)
-        .select_related('created_by')
-        .order_by('name', 'pk')
-    )
+    if request.user.is_authenticated:
+        category_queryset = services.accepted_categories_for(
+            request.user, item.subject
+        )
+    else:
+        category_queryset = Category.objects.filter(
+            subject=item.subject, is_deleted=False
+        )
+    categories = list(category_queryset.select_related('created_by'))
+    if request.user.is_authenticated:
+        categories.sort(
+            key=lambda category: (
+                category.created_by_id != request.user.pk,
+                category.name.lower(),
+                category.pk,
+            )
+        )
+    else:
+        categories.sort(key=lambda category: (category.name.lower(), category.pk))
+    displayed_category_ids = {category.pk for category in categories}
     ratings = services.active_ratings_for_item(item)
     summary = services.item_summary(item)
 
@@ -267,6 +300,7 @@ def item_detail(request, pk):
             and (rating.user_id == request.user.pk or request.user.is_superuser),
         }
         for rating in ratings
+        if rating.category_id in displayed_category_ids
     ]
     user_overall_rows = [
         {'user': user, 'overall': overall}
@@ -276,9 +310,11 @@ def item_detail(request, pk):
 
     primary_form = None
     current_primary = None
-    if request.user.is_authenticated:
+    if request.user.is_authenticated and categories:
         primary_form = forms.PrimaryCategoryForm(
-            subject=item.subject, user=request.user
+            subject=item.subject,
+            user=request.user,
+            categories=category_queryset,
         )
         current_primary = services.get_primary_category(request.user, item.subject)
 
@@ -498,6 +534,31 @@ def category_copy(request, pk):
             f"#category-{copied.pk}"
         )
     return redirect('ratings:subject_detail', slug=category.subject.slug)
+
+
+@login_required
+@require_POST
+def category_toggle_accept(request, pk):
+    category = _active_category(pk)
+    try:
+        accepted = services.toggle_accepted_category(request.user, category)
+    except ValidationError as error:
+        for message in error.messages:
+            messages.error(request, message)
+    else:
+        if accepted:
+            messages.success(request, 'Category added to your categories.')
+        else:
+            messages.success(request, 'Category removed from your categories.')
+    return redirect(
+        _safe_next(
+            request,
+            reverse(
+                'ratings:subject_detail',
+                kwargs={'slug': category.subject.slug},
+            ),
+        )
+    )
 
 
 # ---------------------------------------------------------------------------

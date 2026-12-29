@@ -11,6 +11,7 @@ from .models import (
     MAX_SCALE_VALUE,
     AuditEvent,
     Category,
+    CategorySelection,
     Item,
     PrimaryCategory,
     Rating,
@@ -595,6 +596,7 @@ def create_category(user, subject, name, weight=1, description=''):
             weight=weight,
             created_by=user,
         )
+        CategorySelection.objects.create(user=user, category=category)
         record_event(
             actor=user,
             action=AuditEvent.Action.CREATE,
@@ -674,6 +676,7 @@ def copy_category(user, source):
             copied_from=source,
             copied_from_username=attribution,
         )
+        CategorySelection.objects.create(user=user, category=copied)
         if attribution:
             summary = (
                 f'Copied category "{source.name}" from {source.created_by.username} '
@@ -694,6 +697,129 @@ def copy_category(user, source):
             category=copied,
         )
     return copied
+
+
+# ---------------------------------------------------------------------------
+# Personal category selections
+# ---------------------------------------------------------------------------
+
+
+def accepted_categories_for(user, subject):
+    """Active categories visible to user for a subject.
+
+    Anonymous visitors see every active category; signed-in users see only
+    categories they have accepted for the subject.
+    """
+    base = Category.objects.filter(subject=subject, is_deleted=False).order_by(
+        'name', 'pk'
+    )
+    if not getattr(user, 'is_authenticated', False):
+        return base
+    return base.filter(
+        selections__user=user, selections__is_deleted=False
+    ).distinct()
+
+
+def accepted_category_ids(user, subject):
+    if not getattr(user, 'is_authenticated', False):
+        return set(
+            Category.objects.filter(
+                subject=subject, is_deleted=False
+            ).values_list('pk', flat=True)
+        )
+    return set(
+        CategorySelection.objects.filter(
+            user=user,
+            is_deleted=False,
+            category__subject=subject,
+            category__is_deleted=False,
+        ).values_list('category_id', flat=True)
+    )
+
+
+def accept_category(user, category):
+    _require_authenticated(user)
+    if category.is_deleted:
+        raise ValidationError('That category has been deleted.')
+    with transaction.atomic():
+        selection = CategorySelection.objects.filter(
+            user=user, category=category, is_deleted=False
+        ).first()
+        if selection is not None:
+            return selection
+        selection = CategorySelection.objects.create(user=user, category=category)
+        record_event(
+            actor=user,
+            action=AuditEvent.Action.CREATE,
+            entity_type=AuditEvent.EntityType.CATEGORY_SELECTION,
+            entity_id=selection.pk,
+            summary=(
+                f'Added category "{category.name}" to chosen categories for '
+                f'{category.subject.name}'
+            ),
+            details={'subject': category.subject.slug, 'category': category.name},
+            category=category,
+        )
+    return selection
+
+
+def remove_accepted_category(user, category):
+    _require_authenticated(user)
+    with transaction.atomic():
+        selection = CategorySelection.objects.filter(
+            user=user, category=category, is_deleted=False
+        ).first()
+        if selection is None:
+            return
+        selection.is_deleted = True
+        selection.save(update_fields=['is_deleted', 'updated_at'])
+        record_event(
+            actor=user,
+            action=AuditEvent.Action.UPDATE,
+            entity_type=AuditEvent.EntityType.CATEGORY_SELECTION,
+            entity_id=selection.pk,
+            summary=(
+                f'Removed category "{category.name}" from chosen categories for '
+                f'{category.subject.name}'
+            ),
+            details={'subject': category.subject.slug, 'category': category.name},
+            category=category,
+        )
+        primary = (
+            PrimaryCategory.objects.filter(
+                user=user,
+                subject=category.subject,
+                category=category,
+                is_deleted=False,
+            )
+            .select_related('category')
+            .first()
+        )
+        if primary is not None:
+            primary.is_deleted = True
+            primary.save(update_fields=['is_deleted', 'updated_at'])
+            record_event(
+                actor=user,
+                action=AuditEvent.Action.UPDATE,
+                entity_type=AuditEvent.EntityType.PRIMARY_CATEGORY,
+                entity_id=primary.pk,
+                summary=f'Cleared primary category for {category.subject.name}',
+                details={'from': category.name, 'to': None},
+                category=category,
+            )
+
+
+def toggle_accepted_category(user, category):
+    _require_authenticated(user)
+    if category.is_deleted:
+        raise ValidationError('That category has been deleted.')
+    if CategorySelection.objects.filter(
+        user=user, category=category, is_deleted=False
+    ).exists():
+        remove_accepted_category(user, category)
+        return False
+    accept_category(user, category)
+    return True
 
 
 # ---------------------------------------------------------------------------

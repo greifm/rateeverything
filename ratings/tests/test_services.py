@@ -1,9 +1,16 @@
 from decimal import Decimal
 
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
 
 from ratings import services
-from ratings.models import AuditEvent, PrimaryCategory, Rating, RatingSystem
+from ratings.models import (
+    AuditEvent,
+    CategorySelection,
+    PrimaryCategory,
+    Rating,
+    RatingSystem,
+)
 
 from .base import AppTestCase
 
@@ -730,4 +737,95 @@ class HistoryTests(AppTestCase):
                 event.entity_type == 'rating' and event.rating_id == rating.pk
                 for event in services.public_item_events(self.jaws)
             )
+        )
+
+
+class CategorySelectionTests(AppTestCase):
+    def test_creator_auto_accepts_created_category(self):
+        self.assertIn(
+            self.story.pk,
+            services.accepted_category_ids(self.alice, self.movie),
+        )
+        self.assertNotIn(
+            self.story.pk,
+            services.accepted_category_ids(self.bob, self.movie),
+        )
+        self.assertEqual(
+            set(services.accepted_categories_for(self.alice, self.movie)),
+            {self.story, self.acting},
+        )
+        self.assertEqual(
+            list(services.accepted_categories_for(self.bob, self.movie)), []
+        )
+
+    def test_anonymous_sees_all_categories(self):
+        self.assertEqual(
+            services.accepted_category_ids(AnonymousUser(), self.movie),
+            {self.story.pk, self.acting.pk},
+        )
+        self.assertEqual(
+            set(services.accepted_categories_for(AnonymousUser(), self.movie)),
+            {self.story, self.acting},
+        )
+
+    def test_copy_auto_accepts_for_copier(self):
+        copied = services.copy_category(self.bob, self.story)
+        self.assertIn(
+            copied.pk, services.accepted_category_ids(self.bob, self.movie)
+        )
+        self.assertNotIn(
+            self.story.pk, services.accepted_category_ids(self.bob, self.movie)
+        )
+        self.assertNotIn(
+            copied.pk, services.accepted_category_ids(self.alice, self.movie)
+        )
+
+    def test_toggle_acceptance_history_and_reselect(self):
+        self.assertTrue(services.toggle_accepted_category(self.bob, self.story))
+        self.assertIn(
+            self.story.pk, services.accepted_category_ids(self.bob, self.movie)
+        )
+        self.assertFalse(services.toggle_accepted_category(self.bob, self.story))
+        self.assertNotIn(
+            self.story.pk, services.accepted_category_ids(self.bob, self.movie)
+        )
+        events = [
+            event
+            for event in services.public_user_events(self.bob)
+            if event.entity_type == 'category_selection'
+        ]
+        self.assertEqual(len(events), 2)
+        self.assertTrue(services.toggle_accepted_category(self.bob, self.story))
+        self.assertEqual(
+            CategorySelection.objects.filter(
+                user=self.bob, category=self.story, is_deleted=False
+            ).count(),
+            1,
+        )
+        self.assertEqual(
+            CategorySelection.objects.filter(
+                user=self.bob, category=self.story
+            ).count(),
+            2,
+        )
+
+    def test_accept_deleted_category_rejected(self):
+        services.soft_delete_category(self.alice, self.story)
+        with self.assertRaises(ValidationError):
+            services.accept_category(self.bob, self.story)
+
+    def test_removing_accepted_category_clears_primary(self):
+        services.accept_category(self.bob, self.story)
+        services.set_primary_category(self.bob, self.movie, self.story)
+        services.remove_accepted_category(self.bob, self.story)
+        self.assertIsNone(services.get_primary_category(self.bob, self.movie))
+
+    def test_soft_deleted_category_not_in_accepted_list(self):
+        services.accept_category(self.bob, self.story)
+        services.soft_delete_category(self.alice, self.story)
+        self.assertNotIn(
+            self.story.pk, services.accepted_category_ids(self.bob, self.movie)
+        )
+        self.assertEqual(
+            set(services.accepted_categories_for(self.bob, self.movie)), set()
         )

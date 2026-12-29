@@ -386,16 +386,21 @@ class PrimaryCategoryForm(forms.Form):
         label='Primary category',
     )
 
-    def __init__(self, *args, subject, user, **kwargs):
+    def __init__(self, *args, subject, user, categories=None, **kwargs):
         self.subject = subject
+        if categories is None:
+            categories = Category.objects.filter(
+                subject=subject, is_deleted=False
+            )
+        categories = categories.order_by('name', 'pk')
         initial = dict(kwargs.get('initial') or {})
         current = services.get_primary_category(user, subject)
+        if current is not None and not categories.filter(pk=current.pk).exists():
+            current = None
         initial.setdefault('category', current.pk if current else None)
         kwargs['initial'] = initial
         super().__init__(*args, **kwargs)
-        self.fields['category'].queryset = Category.objects.filter(
-            subject=subject, is_deleted=False
-        ).order_by('name', 'pk')
+        self.fields['category'].queryset = categories
         self.fields['category'].help_text = (
             'Your overall score comes from this category when you have rated it. '
             'Otherwise the weighted category summary is used.'

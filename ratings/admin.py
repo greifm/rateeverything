@@ -6,6 +6,7 @@ from . import services
 from .models import (
     AuditEvent,
     Category,
+    CategorySelection,
     Item,
     PrimaryCategory,
     Rating,
@@ -99,6 +100,14 @@ class CategoryAdmin(ReadOnlyContentAdmin):
 
     def restore_object(self, actor, obj):
         return services.restore_category(actor, obj)
+
+
+@admin.register(CategorySelection)
+class CategorySelectionAdmin(ReadOnlyContentAdmin):
+    list_display = ('user', 'category', 'is_deleted')
+    search_fields = ('user__username', 'category__name')
+    list_filter = ('is_deleted',)
+    list_select_related = ('user', 'category')
 
 
 @admin.register(RatingSystem)
