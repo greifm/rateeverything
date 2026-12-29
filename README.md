@@ -2,6 +2,9 @@
 
 A Django web application for rating things.
 
+Product requirements and open questions live in
+[`.requirements/`](.requirements/README.md).
+
 ## Tech stack
 
 - Python 3.15
