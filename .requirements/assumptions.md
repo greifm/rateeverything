@@ -38,6 +38,12 @@ resolve the remaining ambiguities for the first release.
   distance measured in characters over the changed ranges' descriptions.
 - Copying a system copies every version and its bands, preserving version
   numbers. Only the copy's owner can edit the copy.
+- Users keep a personal accepted-category list per subject. Creating or copying
+  a category automatically accepts it for that user. Subject pages list the
+  current user's categories first, then other users' categories, and offer
+  add/remove controls. Item pages show only accepted categories to signed-in
+  users; anonymous visitors see all active categories. Removing an accepted
+  category also clears it as primary if it was selected.
 - Soft-deleting a category leaves its ratings stored but hidden from public
   views and summaries until restored. Only rating systems trigger automatic
   per-user copies.
@@ -57,6 +63,13 @@ resolve the remaining ambiguities for the first release.
   Cross-user overall: arithmetic mean of users' normalised overalls.
 - Displays use percentages to two decimal places for normalised values; raw
   scores show as score / max with two decimal places.
+
+## Item ordering
+
+- Item lists are ordered by the most recent interaction on each item: item
+  creation, item edits, or an active rating being created/edited (by any user).
+  Ties are broken by descending item id. Soft-deleted ratings/categories and
+  soft-deleted items do not contribute.
 
 ## Location, history, and delivery
 

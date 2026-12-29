@@ -24,6 +24,12 @@ Product requirements and build assumptions live in
 - Shared, user-created categories with weights and shared, reusable rating
   systems with automatic `v{major}.{minor}` versions and optional frozen
   versions on ratings.
+- Each user keeps a personal accepted-category list per subject. New and copied
+  categories are accepted automatically for their creator; categories can be
+  added or removed on the subject page, and item pages show only the accepted
+  categories to signed-in users (anonymous visitors see all).
+- Item lists on the home and subject pages are ordered by the most recent
+  activity: item creation/editing or an active rating being created/edited.
 - One current rating per user, item, and category with edit history, plus a
   per-user primary category and normalised weighted summaries.
 - Copy any category or rating system with "Reimplemented from {username}"
