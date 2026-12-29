@@ -20,6 +20,13 @@ resolve the remaining ambiguities for the first release.
 - An item stores a hidden external reference URL and a provider id. Neither is
   rendered on public pages. Results are not cached (Nominatim forbids it), and
   the reference may be reused by multiple items.
+- Cafe searches with no results offer an incomplete-item fallback for signed-in
+  users. The name is built from the searched cafe name and optional suburb,
+  with all-lowercase or all-uppercase words title-cased (short all-caps words
+  of up to three characters are preserved). The item is saved with blank
+  external URL/id and `is_incomplete=True`; its creation history entry says
+  "(incomplete)". Incomplete items appear in all normal item and ranking
+  surfaces with an `INCOMPLETE` badge. Movies do not offer this fallback.
 - Item names are unique per subject after trimming and case-folding. Renaming
   is allowed for the item owner and is recorded in history. A qualifier creates
   a new item. The external reference is not editable from the item edit page.

@@ -21,6 +21,11 @@ Product requirements and build assumptions live in
   (requires an identifying User-Agent and ODbL attribution). IMDb was rejected
   because its terms prohibit scraping/robots and its data is a paid license
   product, not a free API.
+- If a cafe search returns no results, a signed-in user can create an item
+  anyway from the cafe name and optional suburb. The name is title-cased as
+  sensible, stored with a blank external URL/id, flagged `is_incomplete`, and
+  displayed with an `INCOMPLETE` badge across item pages, lists, top lists,
+  profiles, and advanced tables.
 - Shared, user-created categories with weights and shared, reusable rating
   systems with automatic `v{major}.{minor}` versions and optional frozen
   versions on ratings.
