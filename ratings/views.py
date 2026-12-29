@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from . import forms, services
+from . import forms, providers, services
 from .models import (
     Category,
     Item,
@@ -67,6 +67,18 @@ def _active_system(pk):
 def _ensure_editor(user, owner_id):
     if not (user.is_superuser or user.pk == owner_id):
         raise PermissionDenied
+
+
+def _search_results(subject, query):
+    if not query:
+        return [], None
+    try:
+        results = providers.search_subject(subject, query)
+    except providers.ProviderError as error:
+        return [], str(error)
+    if not results:
+        return [], 'No results found.'
+    return results, None
 
 
 def _safe_next(request, fallback):
@@ -174,6 +186,7 @@ def subject_detail(request, slug):
             'category_rows': category_rows,
             'primary_form': primary_form,
             'current_primary': current_primary,
+            'provider_info': providers.provider_info(subject),
         },
     )
 
@@ -297,24 +310,58 @@ def item_history(request, pk):
 @login_required
 def item_create(request, slug):
     subject = _active_subject(slug)
-    form = forms.ItemForm(request.POST or None, subject=subject)
-    if request.method == 'POST' and form.is_valid():
-        try:
-            item = services.create_item(
-                request.user,
-                subject,
-                form.cleaned_data['name'],
-                form.cleaned_data['external_url'],
-            )
-        except ValidationError as error:
-            _add_service_errors(form, error)
-        else:
-            messages.success(request, 'Item added.')
-            return redirect(item)
+    provider_info = providers.provider_info(subject)
+
+    if request.method == 'POST':
+        select_form = forms.ItemSelectForm(request.POST)
+        query = request.POST.get('query', '')
+        if select_form.is_valid():
+            try:
+                item = services.create_item(
+                    request.user,
+                    subject,
+                    select_form.cleaned_data['name'],
+                    select_form.cleaned_data['external_url'],
+                    select_form.cleaned_data['external_id'],
+                )
+            except ValidationError as error:
+                _add_service_errors(select_form, error)
+            else:
+                messages.success(request, 'Item added.')
+                return redirect(item)
+        results, search_error = _search_results(subject, query)
+        search_form = forms.ItemSearchForm(initial={'query': query})
+        return render(
+            request,
+            'ratings/item_create.html',
+            {
+                'subject': subject,
+                'provider_info': provider_info,
+                'search_form': search_form,
+                'select_form': select_form,
+                'results': results,
+                'search_error': search_error,
+                'query': query,
+            },
+        )
+
+    search_form = forms.ItemSearchForm(request.GET or None)
+    query = ''
+    if search_form.is_valid():
+        query = search_form.cleaned_data['query']
+    results, search_error = _search_results(subject, query)
     return render(
         request,
-        'ratings/item_form.html',
-        {'form': form, 'subject': subject, 'item': None},
+        'ratings/item_create.html',
+        {
+            'subject': subject,
+            'provider_info': provider_info,
+            'search_form': search_form,
+            'select_form': forms.ItemSelectForm(),
+            'results': results,
+            'search_error': search_error,
+            'query': query,
+        },
     )
 
 
@@ -322,15 +369,12 @@ def item_create(request, slug):
 def item_edit(request, pk):
     item = _active_item(pk)
     _ensure_editor(request.user, item.created_by_id)
-    form = forms.ItemForm(request.POST or None, instance=item, subject=item.subject)
+    form = forms.ItemNameForm(
+        request.POST or None, instance=item, subject=item.subject
+    )
     if request.method == 'POST' and form.is_valid():
         try:
-            services.update_item(
-                request.user,
-                item,
-                form.cleaned_data['name'],
-                form.cleaned_data['external_url'],
-            )
+            services.update_item(request.user, item, form.cleaned_data['name'])
         except ValidationError as error:
             _add_service_errors(form, error)
         else:

@@ -1,0 +1,70 @@
+{% extends "ratings/base.html" %}
+{% block title %}Add an item · RateEverything{% endblock %}
+{% block content %}
+  <nav class="crumbs"><a href="{{ subject.get_absolute_url }}">{{ subject.name }}</a> / Add item</nav>
+  <h1>Add an item to {{ subject.name }}</h1>
+  <p class="meta">
+    Search {{ provider_info.name|default:subject.external_database_name }} and pick an
+    item. The external link is stored privately and never shown to other users.
+  </p>
+  {% if provider_info and provider_info.attribution %}
+    <p class="attribution">{{ provider_info.attribution }}</p>
+  {% endif %}
+
+  <form method="get" class="search-form">
+    {% if search_form.non_field_errors %}
+      <div class="form-errors">{{ search_form.non_field_errors }}</div>
+    {% endif %}
+    <div class="field">
+      {{ search_form.query.label_tag }}
+      <div class="search-row">
+        {{ search_form.query }}
+        <button class="button" type="submit">Search</button>
+      </div>
+      {{ search_form.query.errors }}
+    </div>
+  </form>
+
+  {% if search_error %}<p class="callout">{{ search_error }}</p>{% endif %}
+  {% if select_form.name.errors %}
+    <div class="form-errors">{{ select_form.name.errors }}</div>
+  {% endif %}
+  {% if select_form.non_field_errors %}
+    <div class="form-errors">{{ select_form.non_field_errors }}</div>
+  {% endif %}
+
+  {% if results %}
+    <h2>Results</h2>
+    <ul class="result-list">
+      {% for result in results %}
+        <li class="card">
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="query" value="{{ query }}">
+            <input type="hidden" name="external_url" value="{{ result.external_url }}">
+            <input type="hidden" name="external_id" value="{{ result.external_id }}">
+            <div class="field">
+              <label for="id-name-{{ forloop.counter0 }}">Name</label>
+              <input
+                id="id-name-{{ forloop.counter0 }}"
+                type="text"
+                name="name"
+                value="{{ result.name }}"
+                maxlength="200"
+              >
+            </div>
+            {% if result.subtitle %}<p class="meta">{{ result.subtitle }}</p>{% endif %}
+            <button class="button" type="submit">Use this item</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif query %}
+    <p class="meta">
+      Enter a search above to find a {{ subject.name|lower }} in
+      {{ provider_info.name|default:subject.external_database_name }}.
+    </p>
+  {% endif %}
+
+  <p><a class="button" href="{{ subject.get_absolute_url }}">Back to {{ subject.name }}</a></p>
+{% endblock %}

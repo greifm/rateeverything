@@ -43,18 +43,12 @@ class ProfileForm(forms.ModelForm):
         }
 
 
-class ItemForm(forms.ModelForm):
+class ItemNameForm(forms.ModelForm):
     class Meta:
         model = Item
-        fields = ('name', 'external_url')
-        labels = {
-            'name': 'Name',
-            'external_url': 'External reference URL',
-        }
-        widgets = {
-            'name': forms.TextInput(attrs={'maxlength': 200}),
-            'external_url': forms.URLInput(attrs={'placeholder': 'https://...'}),
-        }
+        fields = ('name',)
+        labels = {'name': 'Name'}
+        widgets = {'name': forms.TextInput(attrs={'maxlength': 200})}
 
     def __init__(self, *args, subject=None, **kwargs):
         self.subject = subject or getattr(kwargs.get('instance'), 'subject', None)
@@ -62,10 +56,6 @@ class ItemForm(forms.ModelForm):
         self.fields['name'].help_text = (
             'Unique for this subject. Add a qualifier to create a distinct item.'
         )
-        self.fields['external_url'].help_text = (
-            'Link to this item in the subject external database. Never shown publicly.'
-        )
-        self.fields['external_url'].required = True
 
     def clean_name(self):
         name = self.cleaned_data['name'].strip()
@@ -78,6 +68,33 @@ class ItemForm(forms.ModelForm):
             raise forms.ValidationError(
                 'An item with that name already exists for this subject.'
             )
+        return name
+
+
+class ItemSearchForm(forms.Form):
+    query = forms.CharField(
+        max_length=200,
+        label='Search',
+        widget=forms.TextInput(
+            attrs={'placeholder': 'Search for a movie or cafe…'}
+        ),
+    )
+
+
+class ItemSelectForm(forms.Form):
+    name = forms.CharField(max_length=200, label='Name')
+    external_url = forms.URLField(widget=forms.HiddenInput)
+    external_id = forms.CharField(
+        max_length=255, required=False, widget=forms.HiddenInput
+    )
+    query = forms.CharField(
+        max_length=200, required=False, widget=forms.HiddenInput
+    )
+
+    def clean_name(self):
+        name = self.cleaned_data['name'].strip()
+        if not name:
+            raise forms.ValidationError('Name is required.')
         return name
 
 

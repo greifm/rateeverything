@@ -12,6 +12,14 @@
       {{ subject.external_database_name }}
     {% endif %}
   </p>
+  {% if provider_info %}
+    {% if provider_info.configured %}
+      <p class="meta">Search provider: {{ provider_info.name }}</p>
+    {% else %}
+      <p class="callout">The {{ provider_info.name }} search provider is not configured. Set its key or user agent in <code>.env</code>.</p>
+    {% endif %}
+    <p class="attribution">{{ provider_info.attribution }}</p>
+  {% endif %}
 
   <div class="actions">
     {% if user.is_authenticated %}

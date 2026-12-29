@@ -229,6 +229,11 @@ h3 { font-size: 1.05rem; margin-bottom: 0.4rem; }
 .rating-list { margin-top: 0.6rem; }
 .rating-list li { background: #faf9f5; }
 
+.search-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.search-row input { max-width: 24rem; }
+.result-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
+.result-list .card form .field { margin-bottom: 0.5rem; }
+
 .band-row {
   display: flex;
   flex-wrap: wrap;
