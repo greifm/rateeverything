@@ -1,0 +1,548 @@
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+
+from ratings import services
+from ratings.models import Category, Item, Rating, RatingSystem
+
+from .base import AppTestCase
+
+User = get_user_model()
+
+
+class PublicViewTests(AppTestCase):
+    def test_public_pages_render(self):
+        urls = [
+            reverse('ratings:home'),
+            reverse('ratings:subject_detail', args=['movie']),
+            reverse('ratings:subject_detail', args=['cafe']),
+            reverse('ratings:item_detail', args=[self.jaws.pk]),
+            reverse('ratings:item_history', args=[self.jaws.pk]),
+            reverse('ratings:rating_system_list'),
+            reverse('ratings:rating_system_detail', args=[self.range_system.pk]),
+            reverse('ratings:user_public', args=['alice']),
+            reverse('ratings:user_history', args=['alice']),
+            reverse('login'),
+            reverse('ratings:register'),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_external_reference_url_is_not_rendered(self):
+        item = services.create_item(
+            self.alice,
+            self.movie,
+            'Secret Reference Film',
+            'https://secret.example.invalid/title/987',
+        )
+        response = self.client.get(item.get_absolute_url())
+        self.assertContains(response, 'Secret Reference Film')
+        self.assertNotContains(response, 'secret.example.invalid')
+
+    def test_soft_deleted_item_returns_404(self):
+        services.soft_delete_item(self.alice, self.jaws)
+        self.assertEqual(
+            self.client.get(self.jaws.get_absolute_url()).status_code, 404
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse('ratings:item_history', args=[self.jaws.pk])
+            ).status_code,
+            404,
+        )
+
+    def test_anonymous_writes_redirect_to_login(self):
+        url = reverse('ratings:item_create', args=['movie'])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/accounts/login/', response['Location'])
+        before = Item.objects.count()
+        response = self.client.post(
+            url,
+            {
+                'name': 'Anonymous Film',
+                'external_url': 'https://example.com/anon',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Item.objects.count(), before)
+
+    def test_history_shows_active_rating_events(self):
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('70'),
+        )
+        response = self.client.get(
+            reverse('ratings:item_history', args=[self.jaws.pk])
+        )
+        self.assertContains(response, 'Rated Story')
+        self.assertContains(response, 'Added &quot;Jaws 1993&quot; to Movie')
+
+    def test_history_hides_soft_deleted_rating_events(self):
+        rating = services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('70'),
+        )
+        services.soft_delete_rating(self.alice, rating)
+        response = self.client.get(
+            reverse('ratings:item_history', args=[self.jaws.pk])
+        )
+        self.assertNotContains(response, 'Rated Story')
+        response = self.client.get(
+            reverse('ratings:user_history', args=['alice'])
+        )
+        self.assertNotContains(response, 'Rated Story')
+
+    def test_history_hides_soft_deleted_item_activity(self):
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('70'),
+        )
+        services.soft_delete_item(self.alice, self.jaws)
+        response = self.client.get(
+            reverse('ratings:user_history', args=['alice'])
+        )
+        self.assertNotContains(response, 'Rated Story')
+        self.assertNotContains(response, 'Jaws 1993')
+
+
+class PermissionViewTests(AppTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.bob)
+
+    def test_non_owner_cannot_edit_or_delete_item(self):
+        self.assertEqual(
+            self.client.get(
+                reverse('ratings:item_edit', args=[self.jaws.pk])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse('ratings:item_delete', args=[self.jaws.pk])
+            ).status_code,
+            403,
+        )
+        self.jaws.refresh_from_db()
+        self.assertFalse(self.jaws.is_deleted)
+
+    def test_non_owner_cannot_edit_or_delete_category(self):
+        self.assertEqual(
+            self.client.get(
+                reverse('ratings:category_edit', args=[self.story.pk])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse('ratings:category_delete', args=[self.story.pk])
+            ).status_code,
+            403,
+        )
+        self.story.refresh_from_db()
+        self.assertFalse(self.story.is_deleted)
+
+    def test_non_owner_cannot_edit_or_delete_rating_system(self):
+        self.assertEqual(
+            self.client.get(
+                reverse('ratings:rating_system_edit', args=[self.range_system.pk])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse('ratings:rating_system_delete', args=[self.range_system.pk])
+            ).status_code,
+            403,
+        )
+        self.range_system.refresh_from_db()
+        self.assertFalse(self.range_system.is_deleted)
+
+    def test_non_owner_cannot_edit_or_delete_rating(self):
+        rating = services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('70'),
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse('ratings:rating_edit', args=[rating.pk])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse('ratings:rating_delete', args=[rating.pk])
+            ).status_code,
+            403,
+        )
+        rating.refresh_from_db()
+        self.assertFalse(rating.is_deleted)
+
+
+class ContentViewTests(AppTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.alice)
+
+    def test_owner_can_create_and_edit_item(self):
+        response = self.client.post(
+            reverse('ratings:item_create', args=['movie']),
+            {
+                'name': 'Jaws 2',
+                'external_url': 'https://example.com/jaws2',
+            },
+        )
+        item = Item.objects.get(name='Jaws 2')
+        self.assertRedirects(response, item.get_absolute_url())
+        self.assertEqual(item.created_by, self.alice)
+        response = self.client.post(
+            reverse('ratings:item_edit', args=[item.pk]),
+            {
+                'name': "Jaws 2 (Director's Cut)",
+                'external_url': 'https://example.com/jaws2-alt',
+            },
+        )
+        item.refresh_from_db()
+        self.assertEqual(item.name, "Jaws 2 (Director's Cut)")
+        self.assertRedirects(response, item.get_absolute_url())
+
+    def test_item_form_rejects_case_insensitive_duplicate(self):
+        response = self.client.post(
+            reverse('ratings:item_create', args=['movie']),
+            {
+                'name': 'jaws 1993',
+                'external_url': 'https://example.com/dup',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'already exists')
+        self.assertEqual(
+            Item.objects.filter(name__iexact='jaws 1993').count(), 1
+        )
+
+    def test_category_create_and_copy_attribution(self):
+        response = self.client.post(
+            reverse('ratings:category_create', args=['movie']),
+            {'name': 'Sound', 'weight': '3', 'description': 'Audio'},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            Category.objects.filter(
+                name='Sound', created_by=self.alice, weight=3
+            ).exists()
+        )
+        self.client.force_login(self.bob)
+        response = self.client.post(
+            reverse('ratings:category_copy', args=[self.story.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+        copied = Category.objects.get(created_by=self.bob, name='Story')
+        self.assertEqual(copied.copied_from_username, 'alice')
+        response = self.client.get(
+            reverse('ratings:subject_detail', args=['movie'])
+        )
+        self.assertContains(response, 'Reimplemented from alice')
+
+    def _rating_system_form_data(self):
+        return {
+            'name': 'Ten range',
+            'max_value': '10',
+            'kind': 'ranges',
+            'description': '',
+            'bands-TOTAL_FORMS': '2',
+            'bands-INITIAL_FORMS': '0',
+            'bands-MIN_NUM_FORMS': '0',
+            'bands-MAX_NUM_FORMS': '1000',
+            'bands-0-lower': '0',
+            'bands-0-upper': '5',
+            'bands-0-description': 'Low',
+            'bands-1-lower': '5',
+            'bands-1-upper': '10',
+            'bands-1-description': 'High',
+        }
+
+    def test_rating_system_create_with_ranges(self):
+        response = self.client.post(
+            reverse('ratings:rating_system_create'),
+            self._rating_system_form_data(),
+        )
+        system = RatingSystem.objects.get(name='Ten range')
+        self.assertRedirects(response, system.get_absolute_url())
+        self.assertEqual(system.max_value, 10)
+        self.assertEqual(system.current_version.label, 'v1.0')
+        self.assertEqual(system.current_version.bands.count(), 2)
+
+    def test_rating_system_create_description_only(self):
+        data = {
+            'name': 'Five star',
+            'max_value': '5',
+            'kind': 'description',
+            'description': 'One description for the whole scale',
+            'bands-TOTAL_FORMS': '0',
+            'bands-INITIAL_FORMS': '0',
+            'bands-MIN_NUM_FORMS': '0',
+            'bands-MAX_NUM_FORMS': '1000',
+        }
+        response = self.client.post(
+            reverse('ratings:rating_system_create'), data
+        )
+        system = RatingSystem.objects.get(name='Five star')
+        self.assertRedirects(response, system.get_absolute_url())
+        self.assertEqual(system.current_version.kind, 'description')
+        self.assertEqual(system.current_version.bands.count(), 0)
+
+    def test_invalid_gap_shows_form_error(self):
+        data = self._rating_system_form_data()
+        data.update(
+            {
+                'name': 'Broken range',
+                'bands-1-lower': '6',
+            }
+        )
+        response = self.client.post(
+            reverse('ratings:rating_system_create'), data
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'adjacent')
+        self.assertFalse(RatingSystem.objects.filter(name='Broken range').exists())
+
+    def test_rating_system_edit_creates_minor_version(self):
+        data = {
+            'name': self.range_system.name,
+            'max_value': '100',
+            'kind': 'ranges',
+            'description': '',
+            'bands-TOTAL_FORMS': '2',
+            'bands-INITIAL_FORMS': '0',
+            'bands-MIN_NUM_FORMS': '0',
+            'bands-MAX_NUM_FORMS': '1000',
+            'bands-0-lower': '0',
+            'bands-0-upper': '50',
+            'bands-0-description': 'Weaak',
+            'bands-1-lower': '50',
+            'bands-1-upper': '100',
+            'bands-1-description': 'Strong',
+        }
+        response = self.client.post(
+            reverse('ratings:rating_system_edit', args=[self.range_system.pk]),
+            data,
+        )
+        self.assertRedirects(response, self.range_system.get_absolute_url())
+        self.range_system.refresh_from_db()
+        self.assertEqual(self.range_system.current_version.label, 'v1.1')
+        self.assertEqual(self.range_system.versions.count(), 2)
+
+    def test_rating_system_copy_view_attribution(self):
+        self.client.force_login(self.bob)
+        response = self.client.post(
+            reverse('ratings:rating_system_copy', args=[self.range_system.pk])
+        )
+        copied = RatingSystem.objects.get(owner=self.bob, name='100 range')
+        self.assertRedirects(response, copied.get_absolute_url())
+        self.assertEqual(copied.copied_from_username, 'alice')
+        self.assertEqual(copied.versions.count(), 1)
+        response = self.client.get(copied.get_absolute_url())
+        self.assertContains(response, 'Reimplemented from alice')
+
+    def test_rating_flow_freeze_and_edit(self):
+        services.update_rating_system(
+            self.alice,
+            self.range_system,
+            self.range_system.name,
+            'ranges',
+            '',
+            [
+                {'lower': 0, 'upper': 50, 'description': 'Weaak'},
+                {'lower': 50, 'upper': 100, 'description': 'Strong'},
+            ],
+        )
+        v10 = self.range_system.versions.get(major=1, minor=0)
+        url = reverse('ratings:rate_item', args=[self.jaws.pk, self.story.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['form'].initial['rating_system'],
+            self.range_system.pk,
+        )
+        response = self.client.post(
+            url,
+            {
+                'rating_system': self.range_system.pk,
+                'version': str(v10.pk),
+                'score': '88.50',
+            },
+        )
+        rating = Rating.objects.get(
+            user=self.alice,
+            item=self.jaws,
+            category=self.story,
+            is_deleted=False,
+        )
+        self.assertRedirects(response, self.jaws.get_absolute_url())
+        self.assertEqual(rating.score, Decimal('88.50'))
+        self.assertTrue(rating.is_frozen)
+        self.assertEqual(rating.frozen_version_id, v10.pk)
+        response = self.client.get(url)
+        self.assertRedirects(
+            response, reverse('ratings:rating_edit', args=[rating.pk])
+        )
+        response = self.client.post(
+            reverse('ratings:rating_edit', args=[rating.pk]),
+            {
+                'rating_system': self.range_system.pk,
+                'version': '',
+                'score': '70.00',
+            },
+        )
+        rating.refresh_from_db()
+        self.assertRedirects(response, self.jaws.get_absolute_url())
+        self.assertEqual(rating.score, Decimal('70.00'))
+        self.assertFalse(rating.is_frozen)
+
+    def test_primary_category_view_only_changes_current_user(self):
+        response = self.client.post(
+            reverse('ratings:set_primary', args=['movie']),
+            {
+                'category': str(self.story.pk),
+                'next': self.jaws.get_absolute_url(),
+            },
+        )
+        self.assertRedirects(response, self.jaws.get_absolute_url())
+        self.assertEqual(
+            services.get_primary_category(self.alice, self.movie), self.story
+        )
+        self.assertIsNone(services.get_primary_category(self.bob, self.movie))
+        response = self.client.get(self.jaws.get_absolute_url())
+        self.assertContains(response, 'Current:')
+
+    def test_item_delete_view_hides_item(self):
+        response = self.client.post(
+            reverse('ratings:item_delete', args=[self.jaws.pk])
+        )
+        self.assertRedirects(
+            response, reverse('ratings:subject_detail', args=['movie'])
+        )
+        self.jaws.refresh_from_db()
+        self.assertTrue(self.jaws.is_deleted)
+        self.assertEqual(
+            self.client.get(self.jaws.get_absolute_url()).status_code, 404
+        )
+
+    def test_rating_delete_view_hides_rating(self):
+        rating = services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('70'),
+        )
+        response = self.client.post(
+            reverse('ratings:rating_delete', args=[rating.pk])
+        )
+        self.assertRedirects(response, self.jaws.get_absolute_url())
+        rating.refresh_from_db()
+        self.assertTrue(rating.is_deleted)
+
+
+class AccountViewTests(AppTestCase):
+    def test_registration_creates_user_and_logs_in(self):
+        response = self.client.post(
+            reverse('ratings:register'),
+            {
+                'username': 'carol',
+                'password1': 'very-strong-pass-123',
+                'password2': 'very-strong-pass-123',
+            },
+        )
+        self.assertRedirects(response, reverse('ratings:home'))
+        user = User.objects.get(username='carol')
+        self.assertEqual(user.email, '')
+        self.assertTrue(hasattr(user, 'profile'))
+        self.assertEqual(int(self.client.session['_auth_user_id']), user.pk)
+
+    def test_standard_login_and_logout(self):
+        User.objects.create_user('dave', password='very-strong-pass-123')
+        response = self.client.post(
+            reverse('login'),
+            {
+                'username': 'dave',
+                'password': 'very-strong-pass-123',
+            },
+        )
+        self.assertRedirects(response, reverse('ratings:home'))
+        self.assertIn('_auth_user_id', self.client.session)
+        response = self.client.post(reverse('logout'))
+        self.assertRedirects(response, reverse('ratings:home'))
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_profile_location_is_private(self):
+        self.alice.email = 'alice@example.com'
+        self.alice.save(update_fields=['email'])
+        self.client.force_login(self.alice)
+        response = self.client.post(
+            reverse('ratings:profile_edit'),
+            {'country': 'AU', 'state': 'Private State'},
+        )
+        self.assertRedirects(response, reverse('ratings:profile_edit'))
+        self.alice.profile.refresh_from_db()
+        self.assertEqual(self.alice.profile.country.code, 'AU')
+        self.assertEqual(self.alice.profile.state, 'Private State')
+        self.client.logout()
+        response = self.client.get(
+            reverse('ratings:user_public', args=['alice'])
+        )
+        self.assertNotContains(response, 'Private State')
+        self.assertNotContains(response, 'Australia')
+        self.assertNotContains(response, 'alice@example.com')
+        response = self.client.get(
+            reverse('ratings:user_history', args=['alice'])
+        )
+        self.assertNotContains(response, 'Private State')
+
+
+class AdminViewTests(AppTestCase):
+    def test_superuser_can_restore_item_via_admin_action(self):
+        services.soft_delete_item(self.alice, self.jaws)
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('admin:ratings_item_changelist'))
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(
+            reverse('admin:ratings_item_changelist'),
+            {
+                'action': 'restore_selected',
+                '_selected_action': [str(self.jaws.pk)],
+                'select_across': '0',
+                'index': '0',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.jaws.refresh_from_db()
+        self.assertFalse(self.jaws.is_deleted)
+
+    def test_admin_rating_system_max_is_readonly(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(
+            reverse(
+                'admin:ratings_ratingsystem_change',
+                args=[self.range_system.pk],
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(
+            'max_value', response.context['adminform'].form.fields
+        )
