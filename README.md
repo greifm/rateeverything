@@ -2,7 +2,7 @@
 
 A Django web application for rating things.
 
-Product requirements and open questions live in
+Product requirements and build assumptions live in
 [`.requirements/`](.requirements/README.md).
 
 ## Tech stack
@@ -11,6 +11,22 @@ Product requirements and open questions live in
 - Django 6.1
 - PostgreSQL 16
 - [uv](https://docs.astral.sh/uv/) for dependency management
+
+## What is included
+
+- Movie and Cafe subjects, seeded by migration; items have unique names per
+  subject and a private external reference URL.
+- Shared, user-created categories with weights and shared, reusable rating
+  systems with automatic `v{major}.{minor}` versions and optional frozen
+  versions on ratings.
+- One current rating per user, item, and category with edit history, plus a
+  per-user primary category and normalised weighted summaries.
+- Copy any category or rating system with "Reimplemented from {username}"
+  attribution; only creators can edit or delete their content.
+- Public item and user history, soft deletion via `is_deleted`, and
+  superuser restore through the Django admin.
+- Standard Django login/register/logout with no email integration, and a
+  private profile country/state.
 
 ## Getting started
 
@@ -43,20 +59,29 @@ Product requirements and open questions live in
    docker compose up -d db
    ```
 
-4. Apply migrations:
+4. Apply migrations (this also seeds the Movie and Cafe subjects):
 
    ```bash
    uv run python manage.py migrate
    ```
 
-5. Run the development server:
+5. Create the superuser account:
+
+   ```bash
+   uv run python manage.py createsuperuser
+   ```
+
+6. Run the development server:
 
    ```bash
    uv run python manage.py runserver
    ```
 
-   The app will be available at <http://127.0.0.1:8000/>. Create an admin user with
-   `uv run python manage.py createsuperuser` and sign in at <http://127.0.0.1:8000/admin/>.
+   The app will be available at <http://127.0.0.1:8000/>. The Django admin is at
+   <http://127.0.0.1:8000/admin/>. Content records are read-only in admin except
+   for restore actions; manage content through the app to keep versioning and
+   history intact. The superuser can add future subjects and edit subjects or
+   private profiles in admin.
 
 ## Environment variables
 
@@ -77,4 +102,10 @@ uv run python manage.py test
 uv run python manage.py makemigrations
 uv run python manage.py migrate
 uv run python manage.py runserver
+```
+
+Run the test suite:
+
+```bash
+uv run python manage.py test ratings
 ```

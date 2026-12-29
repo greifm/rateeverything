@@ -61,6 +61,11 @@ resolve the remaining ambiguities for the first release.
 - Soft deletion is represented by `is_deleted` on every app model; built-in
   Django auth/admin models keep their native deletion. Restores happen in the
   Django admin as the superuser.
+- Content records (items, categories, systems, versions, bands, ratings, and
+  primary selections) are read-only in the Django admin, with a restore action
+  for soft-deleted rows. Content changes go through the public app's audited
+  services so history and versioning cannot be bypassed. Subjects and private
+  user profiles remain admin-editable; the superuser adds future subjects there.
 - Django's built-in admin is the only reporting/moderation surface; there are
   no report/flag tools. Reviews/comments and notifications are not built.
 - The first release is web-only. No API or mobile client.
