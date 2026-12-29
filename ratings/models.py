@@ -38,11 +38,21 @@ class UserProfile(SoftDeleteModel):
 
 
 class Subject(SoftDeleteModel):
+    class Provider(models.TextChoices):
+        TMDB = 'tmdb', 'TMDB (movies)'
+        NOMINATIM = 'nominatim', 'OpenStreetMap Nominatim (cafes)'
+
     name = models.CharField(max_length=100, unique=True)
     slug = models.SlugField(max_length=100, unique=True)
     description = models.TextField(blank=True)
     external_database_name = models.CharField(max_length=150)
     external_database_url = models.URLField(blank=True)
+    provider = models.CharField(
+        max_length=30,
+        blank=True,
+        choices=Provider.choices,
+        help_text='Subject-specific search provider used to find items.',
+    )
 
     class Meta:
         ordering = ['name']
@@ -64,6 +74,12 @@ class Item(SoftDeleteModel):
     external_url = models.URLField(
         max_length=500,
         help_text='Link to this item in the subject external database. Not shown publicly.',
+    )
+    external_id = models.CharField(
+        max_length=255,
+        blank=True,
+        db_index=True,
+        help_text='Provider-specific identifier (hidden from users).',
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

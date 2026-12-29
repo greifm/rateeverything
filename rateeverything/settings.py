@@ -31,6 +31,16 @@ DEBUG = env('DEBUG')
 
 ALLOWED_HOSTS = env('ALLOWED_HOSTS')
 
+# External search providers.
+TMDB_API_KEY = env('TMDB_API_KEY', default='')
+NOMINATIM_USER_AGENT = env(
+    'NOMINATIM_USER_AGENT',
+    default='RateEverything/0.1 (contact: change-me@example.com)',
+)
+PROVIDER_SEARCH_LIMIT = env.int('PROVIDER_SEARCH_LIMIT', default=8)
+PROVIDER_TIMEOUT = env.int('PROVIDER_TIMEOUT', default=5)
+PROVIDER_THROTTLE_SECONDS = env.int('PROVIDER_THROTTLE_SECONDS', default=1)
+
 
 # Application definition
 

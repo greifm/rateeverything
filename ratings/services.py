@@ -490,7 +490,7 @@ def soft_delete_rating_system(user, system):
 # ---------------------------------------------------------------------------
 
 
-def create_item(user, subject, name, external_url):
+def create_item(user, subject, name, external_url, external_id=''):
     _require_authenticated(user)
     if subject.is_deleted:
         raise ValidationError('That subject has been deleted.')
@@ -503,6 +503,7 @@ def create_item(user, subject, name, external_url):
             subject=subject,
             name=name,
             external_url=external_url,
+            external_id=(external_id or '')[:255],
             created_by=user,
         )
         record_event(
@@ -517,10 +518,13 @@ def create_item(user, subject, name, external_url):
     return item
 
 
-def update_item(user, item, name, external_url):
+def update_item(user, item, name, external_url=None, external_id=None):
     _ensure_owner(user, item, 'created_by')
     name = _clean_name(name, label='Item name')
-    external_url = _clean_external_url(external_url)
+    if external_url is not None:
+        external_url = _clean_external_url(external_url)
+    if external_id is not None:
+        external_id = (external_id or '')[:255]
     duplicate = (
         Item.objects.filter(subject=item.subject, name__iexact=name)
         .exclude(pk=item.pk)
@@ -531,7 +535,10 @@ def update_item(user, item, name, external_url):
     old_name = item.name
     with transaction.atomic():
         item.name = name
-        item.external_url = external_url
+        if external_url is not None:
+            item.external_url = external_url
+        if external_id is not None:
+            item.external_id = external_id
         item.save()
         if old_name != name:
             summary = f'Renamed item "{old_name}" to "{name}"'

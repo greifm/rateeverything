@@ -73,16 +73,16 @@ class UserProfileAdmin(SoftDeleteAdmin):
 
 @admin.register(Subject)
 class SubjectAdmin(SoftDeleteAdmin):
-    list_display = ('name', 'slug', 'external_database_name', 'is_deleted')
+    list_display = ('name', 'slug', 'external_database_name', 'provider', 'is_deleted')
     search_fields = ('name', 'slug', 'external_database_name')
-    list_filter = ('is_deleted',)
+    list_filter = ('is_deleted', 'provider')
     prepopulated_fields = {'slug': ('name',)}
 
 
 @admin.register(Item)
 class ItemAdmin(ReadOnlyContentAdmin):
-    list_display = ('name', 'subject', 'created_by', 'is_deleted')
-    search_fields = ('name', 'created_by__username')
+    list_display = ('name', 'subject', 'external_id', 'created_by', 'is_deleted')
+    search_fields = ('name', 'external_id', 'created_by__username')
     list_filter = ('subject', 'is_deleted')
     list_select_related = ('subject', 'created_by')
 
