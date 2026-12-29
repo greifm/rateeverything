@@ -392,6 +392,10 @@ h3 { color: var(--green); font-size: 1.05rem; margin-bottom: 0.4rem; }
   border-color: var(--line-bright);
   box-shadow: 0 0 14px rgba(47, 208, 47, 0.14);
 }
+.stat-card { display: block; color: var(--ink); text-decoration: none; }
+.stat-card:hover { color: var(--ink); }
+.stat-card h3 { font-size: 1.8rem; color: var(--green); margin-bottom: 0.1rem; }
+.stat-card p { margin: 0; }
 .button:hover { box-shadow: 0 0 10px rgba(224, 138, 138, 0.25); }
 
 ::selection { background: var(--green); color: #041004; }

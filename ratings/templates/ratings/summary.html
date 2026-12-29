@@ -1,0 +1,126 @@
+{% extends "ratings/base.html" %}
+{% load ratings_tags %}
+{% block title %}Site summary · RateEverything{% endblock %}
+{% block content %}
+  <nav class="crumbs"><a href="{% url 'ratings:home' %}">Home</a> / Site summary</nav>
+  <h1>Site summary</h1>
+  <p>Snapshot of everything happening on RateEverything.</p>
+
+  <section class="panel" id="items">
+    <h2>Items</h2>
+    <p class="meta">
+      {{ stats.items }} active item{{ stats.items|pluralize }}
+      · {{ incomplete_count }} incomplete
+      · {{ stats.subjects }} subject{{ stats.subjects|pluralize }}
+    </p>
+    <table class="table">
+      <thead><tr><th>Subject</th><th>Items</th><th>Categories</th><th>Ratings</th></tr></thead>
+      <tbody>
+        {% for row in subject_summaries %}
+          <tr>
+            <td><a href="{{ row.subject.get_absolute_url }}">{{ row.subject.name }}</a></td>
+            <td>{{ row.item_count }}</td>
+            <td>{{ row.category_count }}</td>
+            <td>{{ row.rating_count }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4">No subjects yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <h3>Recently active items</h3>
+    {% if recent_items %}
+      <ul class="item-list">
+        {% for item in recent_items %}
+          <li>
+            <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+            {% include "ratings/_item_badge.html" %}
+            <span class="meta">in {{ item.subject.name }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="meta">No items yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" id="ratings">
+    <h2>Ratings</h2>
+    <p class="meta">
+      {{ stats.ratings }} active rating{{ stats.ratings|pluralize }}
+      · {{ stats.categories }} categor{{ stats.categories|pluralize:"y,ies" }}
+      · {{ stats.rating_systems }} rating system{{ stats.rating_systems|pluralize }}
+    </p>
+    <h3>Top-rated items</h3>
+    {% include "lists/_top_table.html" with rows=top_items %}
+    <h3>Most engaged items</h3>
+    {% if hot_items %}
+      <table class="table">
+        <thead><tr><th>#</th><th>Item</th><th>Subject</th><th>Ratings</th></tr></thead>
+        <tbody>
+          {% for row in hot_items %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a> {% include "ratings/_item_badge.html" with item=row.item %}</td>
+              <td>{{ row.item.subject.name }}</td>
+              <td>{{ row.rating_count }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="meta">No ratings yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" id="lists">
+    <h2>Lists</h2>
+    <p class="meta">
+      {{ stats.lists }} list{{ stats.lists|pluralize }}
+      · {{ total_list_entries }} item entr{{ total_list_entries|pluralize:"y,ies" }}
+    </p>
+    {% if latest_lists %}
+      <ul class="card-list">
+        {% for user_list in latest_lists %}
+          <li class="card">
+            <h3>
+              <a href="{{ user_list.get_absolute_url }}">{{ user_list.name }}</a>
+              <span class="badge">{{ user_list.active_item_count }} item{{ user_list.active_item_count|pluralize }}</span>
+            </h3>
+            <p class="meta">
+              by <a href="{% url 'ratings:user_public' user_list.owner.username %}">{{ user_list.owner.username }}</a>
+              · updated {{ user_list.updated_at|date:"Y-m-d H:i" }}
+            </p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="meta">No lists yet.</p>
+    {% endif %}
+    <p class="meta"><a href="{% url 'lists:home' %}">Browse lists and top lists →</a></p>
+  </section>
+
+  <section class="panel" id="users">
+    <h2>Users</h2>
+    <p class="meta">
+      {{ stats.users }} active user{{ stats.users|pluralize }}
+      · {{ top_users|length }} with ratings
+    </p>
+    {% if top_users %}
+      <table class="table">
+        <thead><tr><th>User</th><th>Ratings</th><th>Top list</th></tr></thead>
+        <tbody>
+          {% for member in top_users %}
+            <tr>
+              <td><a href="{% url 'ratings:user_public' member.username %}">{{ member.username }}</a></td>
+              <td>{{ member.active_rating_count }}</td>
+              <td><a href="{% url 'lists:user_top' member.username %}">automatic top list</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="meta">No users have rated anything yet.</p>
+    {% endif %}
+  </section>
+{% endblock %}

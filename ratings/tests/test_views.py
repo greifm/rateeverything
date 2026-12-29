@@ -222,6 +222,40 @@ class PublicViewTests(AppTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Rated Story on &quot;Jaws 1993&quot;')
 
+    def test_home_summary_boxes_link_to_summary_at_bottom(self):
+        summary_url = reverse('ratings:summary')
+        response = self.client.get(reverse('ratings:home'))
+        html = response.content.decode()
+        for anchor in ('items', 'ratings', 'lists', 'users'):
+            self.assertContains(response, f'href="{summary_url}#{anchor}"')
+        self.assertLess(html.index('Recent changes'), html.index('Site summary'))
+        self.assertLess(html.index('Site summary'), html.index('</main>'))
+
+    def test_summary_page_sections_and_data(self):
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('80'),
+        )
+        user_list = list_services.create_list(self.alice, 'Favourites')
+        list_services.add_item(self.alice, user_list, self.jaws)
+        services.create_incomplete_item(
+            self.alice, self.cafe, 'runyeh coffee', 'heathridge'
+        )
+        response = self.client.get(reverse('ratings:summary'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['stats']['ratings'], 1)
+        self.assertEqual(response.context['stats']['lists'], 1)
+        self.assertEqual(response.context['incomplete_count'], 1)
+        for anchor in ('items', 'ratings', 'lists', 'users'):
+            self.assertContains(response, f'id="{anchor}"')
+        self.assertContains(response, 'Runyeh Coffee, Heathridge')
+        self.assertContains(response, 'Favourites')
+        self.assertContains(response, 'alice')
+        self.assertContains(response, 'INCOMPLETE')
+
 
 class PermissionViewTests(AppTestCase):
     def setUp(self):

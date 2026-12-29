@@ -11,13 +11,6 @@
     <p>Browse the things people rate, create shared categories and versioned rating systems, build lists, and keep a public history of every change.</p>
   </section>
 
-  <div class="grid">
-    <article class="card"><h3>{{ stats.items }}</h3><p class="meta">ITEMS</p></article>
-    <article class="card"><h3>{{ stats.ratings }}</h3><p class="meta">RATINGS</p></article>
-    <article class="card"><h3>{{ stats.lists }}</h3><p class="meta">LISTS</p></article>
-    <article class="card"><h3>{{ stats.users }}</h3><p class="meta">USERS</p></article>
-  </div>
-
   <div class="two-col">
     <section>
       <h2>Hottest items <span class="meta">// most engaged</span></h2>
@@ -123,6 +116,22 @@
   {% if not user.is_authenticated %}
     <p class="meta">New here? <a href="{% url 'ratings:register' %}">Create an account</a> to add items, categories, rating systems, lists, and ratings.</p>
   {% endif %}
+
+  <h2>Site summary</h2>
+  <div class="grid">
+    <a class="card stat-card" href="{% url 'ratings:summary' %}#items">
+      <h3>{{ stats.items }}</h3><p class="meta">ITEMS</p>
+    </a>
+    <a class="card stat-card" href="{% url 'ratings:summary' %}#ratings">
+      <h3>{{ stats.ratings }}</h3><p class="meta">RATINGS</p>
+    </a>
+    <a class="card stat-card" href="{% url 'ratings:summary' %}#lists">
+      <h3>{{ stats.lists }}</h3><p class="meta">LISTS</p>
+    </a>
+    <a class="card stat-card" href="{% url 'ratings:summary' %}#users">
+      <h3>{{ stats.users }}</h3><p class="meta">USERS</p>
+    </a>
+  </div>
 
   <script>
     (function () {

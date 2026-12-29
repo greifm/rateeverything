@@ -6,6 +6,7 @@ app_name = 'ratings'
 
 urlpatterns = [
     path('', views.home, name='home'),
+    path('summary/', views.summary, name='summary'),
     path(
         'activity/recent/',
         views.recent_activity_fragment,

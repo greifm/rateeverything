@@ -1255,6 +1255,30 @@ def subject_engagement_rows():
     )
 
 
+def site_stats():
+    from lists.models import UserList
+
+    return {
+        'subjects': Subject.objects.filter(is_deleted=False).count(),
+        'items': Item.objects.filter(
+            is_deleted=False, subject__is_deleted=False
+        ).count(),
+        'ratings': Rating.objects.filter(
+            is_deleted=False,
+            item__is_deleted=False,
+            item__subject__is_deleted=False,
+            category__is_deleted=False,
+            rating_system__is_deleted=False,
+        ).count(),
+        'lists': UserList.objects.filter(is_deleted=False).count(),
+        'users': get_user_model().objects.filter(is_active=True).count(),
+        'categories': Category.objects.filter(
+            is_deleted=False, subject__is_deleted=False
+        ).count(),
+        'rating_systems': RatingSystem.objects.filter(is_deleted=False).count(),
+    }
+
+
 def active_ratings_for_item(item):
     return list(
         Rating.objects.filter(

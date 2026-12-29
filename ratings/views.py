@@ -171,7 +171,6 @@ def home(request):
         .select_related('subject')
     )[:8]
     from lists import services as list_services
-    from lists.models import UserList
 
     subject_engagement = services.subject_engagement_rows()
     hot_subject = (
@@ -194,21 +193,7 @@ def home(request):
         }
         for subject in Subject.objects.filter(is_deleted=False).order_by('name')
     ]
-    stats = {
-        'subjects': Subject.objects.filter(is_deleted=False).count(),
-        'items': Item.objects.filter(
-            is_deleted=False, subject__is_deleted=False
-        ).count(),
-        'ratings': Rating.objects.filter(
-            is_deleted=False,
-            item__is_deleted=False,
-            item__subject__is_deleted=False,
-            category__is_deleted=False,
-            rating_system__is_deleted=False,
-        ).count(),
-        'lists': UserList.objects.filter(is_deleted=False).count(),
-        'users': User.objects.filter(is_active=True).count(),
-    }
+    stats = services.site_stats()
     return render(
         request,
         'ratings/home.html',
@@ -231,6 +216,81 @@ def recent_activity_fragment(request):
         request,
         'ratings/_history.html',
         {'events': services.public_recent_events(15)},
+    )
+
+
+def summary(request):
+    from lists import services as list_services
+    from lists.models import ListItem, UserList
+
+    stats = services.site_stats()
+    subject_summaries = []
+    for subject in Subject.objects.filter(is_deleted=False).order_by('name'):
+        subject_summaries.append(
+            {
+                'subject': subject,
+                'item_count': Item.objects.filter(
+                    subject=subject, is_deleted=False
+                ).count(),
+                'category_count': Category.objects.filter(
+                    subject=subject, is_deleted=False
+                ).count(),
+                'rating_count': Rating.objects.filter(
+                    item__subject=subject,
+                    is_deleted=False,
+                    item__is_deleted=False,
+                    category__is_deleted=False,
+                    rating_system__is_deleted=False,
+                ).count(),
+            }
+        )
+    recent_items = services.items_by_recent_interaction(
+        Item.objects.filter(
+            is_deleted=False, subject__is_deleted=False
+        ).select_related('subject')
+    )[:5]
+    incomplete_count = Item.objects.filter(
+        is_deleted=False,
+        subject__is_deleted=False,
+        is_incomplete=True,
+    ).count()
+    top_items = list_services.global_top_items(limit=5)
+    hot_items = services.item_engagement_rows(limit=5)
+    total_list_entries = ListItem.objects.filter(
+        is_deleted=False,
+        user_list__is_deleted=False,
+        item__is_deleted=False,
+    ).count()
+    latest_lists = list(
+        UserList.objects.filter(is_deleted=False)
+        .select_related('owner')
+        .annotate(
+            active_item_count=Count(
+                'entries',
+                filter=Q(
+                    entries__is_deleted=False,
+                    entries__item__is_deleted=False,
+                ),
+                distinct=True,
+            )
+        )
+        .order_by('-updated_at', 'pk')[:5]
+    )
+    top_users = list_services.users_with_ratings(limit=10)
+    return render(
+        request,
+        'ratings/summary.html',
+        {
+            'stats': stats,
+            'subject_summaries': subject_summaries,
+            'recent_items': recent_items,
+            'incomplete_count': incomplete_count,
+            'top_items': top_items,
+            'hot_items': hot_items,
+            'total_list_entries': total_list_entries,
+            'latest_lists': latest_lists,
+            'top_users': top_users,
+        },
     )
 
 
