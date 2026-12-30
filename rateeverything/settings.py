@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,6 +21,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(
     DEBUG=(bool, False),
     ALLOWED_HOSTS=(list, []),
+    CSRF_TRUSTED_ORIGINS=(list, []),
+    IMAGE_HOST_ALLOWLIST=(list, ['image.tmdb.org']),
+    CSP_IMG_SRC=(list, ['https://image.tmdb.org', 'data:']),
 )
 environ.Env.read_env(BASE_DIR / '.env')
 
@@ -30,6 +34,68 @@ SECRET_KEY = env('DJANGO_SECRET_KEY')
 DEBUG = env('DEBUG')
 
 ALLOWED_HOSTS = env('ALLOWED_HOSTS')
+CSRF_TRUSTED_ORIGINS = env('CSRF_TRUSTED_ORIGINS')
+if not DEBUG and '*' in ALLOWED_HOSTS:
+    raise ImproperlyConfigured(
+        'ALLOWED_HOSTS must list explicit hosts in production.'
+    )
+
+# Reverse-proxy and HTTPS hardening. Trust proxy headers only when the app is
+# actually behind the deployment reverse proxy.
+TRUST_PROXY_HEADERS = env.bool('TRUST_PROXY_HEADERS', default=False)
+if TRUST_PROXY_HEADERS:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=not DEBUG)
+SESSION_COOKIE_SECURE = env.bool('SESSION_COOKIE_SECURE', default=not DEBUG)
+CSRF_COOKIE_SECURE = env.bool('CSRF_COOKIE_SECURE', default=not DEBUG)
+SECURE_HSTS_SECONDS = env.int(
+    'SECURE_HSTS_SECONDS', default=31536000 if not DEBUG else 0
+)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool(
+    'SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False
+)
+SECURE_HSTS_PRELOAD = env.bool('SECURE_HSTS_PRELOAD', default=False)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_HTTPONLY = env.bool('CSRF_COOKIE_HTTPONLY', default=True)
+SESSION_COOKIE_NAME = 'rateeverything_sessionid'
+CSRF_COOKIE_NAME = 'rateeverything_csrftoken'
+
+# Content Security Policy image hosts.
+CSP_IMG_SRC = env('CSP_IMG_SRC')
+
+# Image URLs supplied by providers are restricted to these hosts.
+IMAGE_HOST_ALLOWLIST = env('IMAGE_HOST_ALLOWLIST')
+
+# Login throttling (per client address plus username).
+LOGIN_RATE_LIMIT_ATTEMPTS = env.int('LOGIN_RATE_LIMIT_ATTEMPTS', default=10)
+LOGIN_RATE_LIMIT_IP_ATTEMPTS = env.int(
+    'LOGIN_RATE_LIMIT_IP_ATTEMPTS', default=30
+)
+LOGIN_RATE_LIMIT_WINDOW = env.int('LOGIN_RATE_LIMIT_WINDOW', default=900)
+
+# Shared cache for login throttling across Gunicorn workers when set.
+CACHE_DIR = env('CACHE_DIR', default='')
+if CACHE_DIR:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+            'LOCATION': CACHE_DIR,
+        }
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'rateeverything-cache',
+        }
+    }
 
 # External search providers.
 TMDB_API_KEY = env('TMDB_API_KEY', default='')
@@ -40,6 +106,12 @@ NOMINATIM_USER_AGENT = env(
 PROVIDER_SEARCH_LIMIT = env.int('PROVIDER_SEARCH_LIMIT', default=8)
 PROVIDER_TIMEOUT = env.int('PROVIDER_TIMEOUT', default=5)
 PROVIDER_THROTTLE_SECONDS = env.int('PROVIDER_THROTTLE_SECONDS', default=1)
+PROVIDER_MAX_RESPONSE_BYTES = env.int(
+    'PROVIDER_MAX_RESPONSE_BYTES', default=1_000_000
+)
+INCOMPLETE_ITEM_THROTTLE_SECONDS = env.int(
+    'INCOMPLETE_ITEM_THROTTLE_SECONDS', default=2
+)
 
 # Listing limits. Collection pages paginate once they exceed LIST_PAGE_SIZE;
 # embedded previews and subject pickers stop at their respective limits.
@@ -65,10 +137,12 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'rateeverything.middleware.ContentSecurityPolicyMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'rateeverything.middleware.LoginRateLimitMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -149,6 +223,9 @@ LOGOUT_REDIRECT_URL = 'ratings:home'
 
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': env(
+            'EMAIL_BACKEND',
+            default='django.core.mail.backends.smtp.EmailBackend',
+        ),
     },
 }

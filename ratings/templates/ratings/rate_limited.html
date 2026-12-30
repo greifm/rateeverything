@@ -1,0 +1,9 @@
+{% extends "ratings/base.html" %}
+{% block title %}Too many attempts · RateEverything{% endblock %}
+{% block content %}
+  <h1>Too many attempts</h1>
+  <p class="callout">
+    Too many authentication attempts. Please wait a few minutes before trying again.
+  </p>
+  <p><a class="button" href="{% url 'login' %}">Back to login</a></p>
+{% endblock %}

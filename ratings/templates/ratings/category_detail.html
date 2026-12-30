@@ -2,7 +2,7 @@
 {% load ratings_tags %}
 {% block title %}{{ category.name }} · {{ category.subject.name }}{% endblock %}
 {% block content %}
-  <nav class="crumbs">
+  <nav class="crumbs" aria-label="Breadcrumb">
     <a href="{% url 'ratings:home' %}">Home</a>
     / <a href="{{ category.subject.get_absolute_url }}">{{ category.subject.name }}</a>
     / {{ category.name }}
@@ -36,7 +36,7 @@
         <a class="button small" href="{% url 'ratings:category_edit' category.pk %}">EDIT</a>
       {% endif %}
       {% if can_delete %}
-        <form method="post" action="{% url 'ratings:category_delete' category.pk %}" onsubmit="return confirm('Delete this category? Its ratings will be hidden until a superuser restores it.');">
+        <form method="post" action="{% url 'ratings:category_delete' category.pk %}" data-confirm="Delete this category? Its ratings will be hidden until a superuser restores it.">
           {% csrf_token %}
           <button class="button small danger" type="submit">DELETE</button>
         </form>
@@ -66,13 +66,14 @@
   {% elif user_rating_systems %}
     <p class="meta">Rating systems used by any of your active ratings in {{ category.subject.name }}. Each links to its details and change history.</p>
     <table class="table">
+      <caption class="visually-hidden">Your rating systems in this subject</caption>
       <thead>
         <tr>
-          <th>Rating system</th>
-          <th>Owner</th>
-          <th>Max</th>
-          <th>Current version</th>
-          <th>Your ratings</th>
+          <th scope="col">Rating system</th>
+          <th scope="col">Owner</th>
+          <th scope="col">Max</th>
+          <th scope="col">Current version</th>
+          <th scope="col">Your ratings</th>
         </tr>
       </thead>
       <tbody>
@@ -92,7 +93,7 @@
         {% endfor %}
       </tbody>
     </table>
-    {% include "ratings/_pagination.html" with page_obj=systems_page_obj page_param='systems_page' %}
+    {% include "ratings/_pagination.html" with page_obj=systems_page_obj page_param='systems_page' pagination_label='Your rating systems pagination' %}
   {% else %}
     <p class="meta">You haven't rated anything in {{ category.subject.name }} yet.</p>
   {% endif %}
@@ -100,13 +101,14 @@
   <h2>Ratings using this category</h2>
   {% if ratings %}
     <table class="table">
+      <caption class="visually-hidden">Ratings using this category</caption>
       <thead>
         <tr>
-          <th>Item</th>
-          <th>User</th>
-          <th>Score</th>
-          <th>System / version</th>
-          <th>Updated</th>
+          <th scope="col">Item</th>
+          <th scope="col">User</th>
+          <th scope="col">Score</th>
+          <th scope="col">System / version</th>
+          <th scope="col">Updated</th>
         </tr>
       </thead>
       <tbody>
@@ -133,7 +135,7 @@
         {% endfor %}
       </tbody>
     </table>
-    {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' %}
+    {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' pagination_label='Ratings pagination' %}
   {% else %}
     <p class="meta">No ratings in this category yet.</p>
   {% endif %}
@@ -141,5 +143,5 @@
   <h2>History</h2>
   <p class="meta">All public changes under this category.</p>
   {% include "ratings/_history.html" with events=events %}
-  {% include "ratings/_pagination.html" with page_obj=events_page_obj page_param='events_page' %}
+  {% include "ratings/_pagination.html" with page_obj=events_page_obj page_param='events_page' pagination_label='History pagination' %}
 {% endblock %}

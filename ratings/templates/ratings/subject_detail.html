@@ -2,7 +2,7 @@
 {% load ratings_tags %}
 {% block title %}{{ subject.name }} · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'ratings:home' %}">Subjects</a> / {{ subject.name }}</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:home' %}">Subjects</a> / {{ subject.name }}</nav>
   <h1>{{ subject.name }}</h1>
   <p>{{ subject.description }}</p>
   <p class="meta">External database:

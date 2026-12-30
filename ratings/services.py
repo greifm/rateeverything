@@ -1,8 +1,10 @@
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
@@ -27,6 +29,8 @@ from .models import (
 LEVENSHTEIN_MAJOR_THRESHOLD = 15
 TWO_PLACES = Decimal('0.01')
 CONTENT_ADMIN_GROUP = 'Content Admins'
+ITEM_SELECTION_SALT = 'rateeverything.item-selection'
+ITEM_SELECTION_MAX_AGE = 60 * 60
 
 
 # ---------------------------------------------------------------------------
@@ -114,7 +118,7 @@ def _clean_external_url(value):
     value = (value or '').strip()
     if not value:
         raise ValidationError({'external_url': 'An external reference URL is required.'})
-    validator = URLValidator()
+    validator = URLValidator(schemes=['http', 'https'])
     try:
         validator(value)
     except ValidationError:
@@ -128,12 +132,71 @@ def _clean_optional_url(value, field='main_image_url', label='Image URL'):
         return ''
     if len(value) > 500:
         raise ValidationError({field: f'{label} is too long.'})
-    validator = URLValidator()
+    validator = URLValidator(schemes=['https'])
     try:
         validator(value)
     except ValidationError:
         raise ValidationError({field: f'Enter a valid {label.lower()}.'})
+    parsed = urlsplit(value)
+    try:
+        port = parsed.port
+    except ValueError:
+        raise ValidationError({field: f'Enter a valid {label.lower()}.'})
+    allowed_hosts = {
+        host.casefold() for host in settings.IMAGE_HOST_ALLOWLIST
+    }
+    if (
+        parsed.scheme != 'https'
+        or parsed.username
+        or parsed.password
+        or port not in (None, 443)
+        or (parsed.hostname or '').casefold() not in allowed_hosts
+    ):
+        raise ValidationError(
+            {
+                field: (
+                    f'{label} must be an HTTPS URL on an allowed image host.'
+                )
+            }
+        )
     return value
+
+
+def sign_item_result(subject, external_url, external_id='', main_image_url=''):
+    """Return a short-lived signed token for a provider search result."""
+    return signing.dumps(
+        {
+            'subject': subject.slug,
+            'external_url': external_url or '',
+            'external_id': external_id or '',
+            'main_image_url': main_image_url or '',
+        },
+        salt=ITEM_SELECTION_SALT,
+    )
+
+
+def verify_item_result(token, subject):
+    """Verify a signed search result and return its provider fields."""
+    try:
+        payload = signing.loads(
+            token,
+            salt=ITEM_SELECTION_SALT,
+            max_age=ITEM_SELECTION_MAX_AGE,
+        )
+    except (signing.BadSignature, signing.SignatureExpired):
+        raise ValidationError('Choose an item from the search results.')
+    if (
+        not isinstance(payload, dict)
+        or payload.get('subject') != subject.slug
+    ):
+        raise ValidationError('Choose an item from the search results.')
+    values = {
+        key: payload.get(key, '')
+        for key in ('external_url', 'external_id', 'main_image_url')
+    }
+    if not all(isinstance(value, str) for value in values.values()):
+        raise ValidationError('Choose an item from the search results.')
+    return values
 
 
 def record_event(
@@ -146,6 +209,7 @@ def record_event(
     details=None,
     item=None,
     category=None,
+    user_list=None,
     rating=None,
     rating_system=None,
 ):
@@ -158,6 +222,7 @@ def record_event(
         details=details or {},
         item=item,
         category=category,
+        user_list=user_list,
         rating=rating,
         rating_system=rating_system,
     )
@@ -937,7 +1002,7 @@ def accepted_category_ids(user, subject):
 
 def accept_category(user, category):
     _require_authenticated(user)
-    if category.is_deleted:
+    if category.is_deleted or category.subject.is_deleted:
         raise ValidationError('That category has been deleted.')
     with transaction.atomic():
         selection = CategorySelection.objects.filter(
@@ -1009,7 +1074,7 @@ def remove_accepted_category(user, category):
 
 def toggle_accepted_category(user, category):
     _require_authenticated(user)
-    if category.is_deleted:
+    if category.is_deleted or category.subject.is_deleted:
         raise ValidationError('That category has been deleted.')
     if CategorySelection.objects.filter(
         user=user, category=category, is_deleted=False
@@ -1042,7 +1107,13 @@ def _validated_score(score, rating_system):
 
 
 def _validate_rating_targets(item, category, rating_system, frozen_version):
-    if item.is_deleted or category.is_deleted or rating_system.is_deleted:
+    if (
+        item.is_deleted
+        or category.is_deleted
+        or item.subject.is_deleted
+        or category.subject.is_deleted
+        or rating_system.is_deleted
+    ):
         raise ValidationError('The item, category, or rating system is no longer available.')
     if category.subject_id != item.subject_id:
         raise ValidationError({'category': 'The category must belong to the item subject.'})

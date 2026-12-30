@@ -1,7 +1,7 @@
 {% extends "ratings/base.html" %}
 {% block title %}Add an item · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{{ subject.get_absolute_url }}">{{ subject.name }}</a> / Add item</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ subject.get_absolute_url }}">{{ subject.name }}</a> / Add item</nav>
   <h1>Add an item to {{ subject.name }}</h1>
   <p class="meta">
     Search {{ provider_info.name|default:subject.external_database_name }} and pick an
@@ -13,26 +13,29 @@
 
   <form method="get" class="search-form">
     {% if search_form.non_field_errors %}
-      <div class="form-errors">{{ search_form.non_field_errors }}</div>
+      <div class="form-errors" role="alert">{{ search_form.non_field_errors }}</div>
     {% endif %}
     <div class="field">
       {{ search_form.query.label_tag }}
       <div class="search-row">
         {{ search_form.query }}
-        {% if show_suburb %}{{ search_form.suburb }}{% endif %}
+        {% if show_suburb %}
+          <label class="visually-hidden" for="{{ search_form.suburb.id_for_label }}">{{ search_form.suburb.label }}</label>
+          {{ search_form.suburb }}
+        {% endif %}
         <button class="button" type="submit">Search</button>
       </div>
-      {{ search_form.query.errors }}
-      {% if show_suburb %}{{ search_form.suburb.errors }}{% endif %}
+      {% if search_form.query.errors %}<div role="alert">{{ search_form.query.errors }}</div>{% endif %}
+      {% if show_suburb and search_form.suburb.errors %}<div role="alert">{{ search_form.suburb.errors }}</div>{% endif %}
     </div>
   </form>
 
   {% if search_error %}<p class="callout">{{ search_error }}</p>{% endif %}
   {% if select_form.name.errors %}
-    <div class="form-errors">{{ select_form.name.errors }}</div>
+    <div class="form-errors" role="alert">{{ select_form.name.errors }}</div>
   {% endif %}
   {% if select_form.non_field_errors %}
-    <div class="form-errors">{{ select_form.non_field_errors }}</div>
+    <div class="form-errors" role="alert">{{ select_form.non_field_errors }}</div>
   {% endif %}
 
   {% if results %}
@@ -40,13 +43,11 @@
     <ul class="result-list">
       {% for result in results %}
         <li class="card">
-          <form method="post">
+          <form method="post" aria-label="Use {{ result.name }}">
             {% csrf_token %}
+            <input type="hidden" name="token" value="{{ result.token }}">
             <input type="hidden" name="query" value="{{ query }}">
             <input type="hidden" name="suburb" value="{{ suburb }}">
-            <input type="hidden" name="external_url" value="{{ result.external_url }}">
-            <input type="hidden" name="external_id" value="{{ result.external_id }}">
-            <input type="hidden" name="image_url" value="{{ result.image_url|default:'' }}">
             <div class="field">
               <label for="id-name-{{ forloop.counter0 }}">Name</label>
               <input
@@ -55,10 +56,12 @@
                 name="name"
                 value="{{ result.name }}"
                 maxlength="200"
+                aria-invalid="{% if select_form.name.errors %}true{% else %}false{% endif %}"
+                {% if select_form.name.errors %}aria-describedby="id_name_error"{% endif %}
               >
             </div>
             {% if result.address %}<p class="meta">Address: {{ result.address }}</p>{% elif result.subtitle %}<p class="meta">{{ result.subtitle }}</p>{% endif %}
-            <button class="button" type="submit">Use this item</button>
+            <button class="button" type="submit" aria-label="Use {{ result.name }}">Use this item</button>
           </form>
         </li>
       {% endfor %}

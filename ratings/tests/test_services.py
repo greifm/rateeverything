@@ -1096,6 +1096,56 @@ class IncompleteItemTests(AppTestCase):
             )
 
 
+class ItemImageValidationTests(AppTestCase):
+    def test_item_selection_token_is_bound_to_subject(self):
+        token = services.sign_item_result(
+            self.movie,
+            'https://www.themoviedb.org/movie/123',
+            '123',
+            'https://image.tmdb.org/t/p/w185/poster.jpg',
+        )
+        self.assertEqual(
+            services.verify_item_result(token, self.movie)['external_id'],
+            '123',
+        )
+        with self.assertRaises(ValidationError):
+            services.verify_item_result(token, self.cafe)
+
+    def test_item_selection_token_rejects_tampering(self):
+        with self.assertRaises(ValidationError):
+            services.verify_item_result('not-a-valid-token', self.movie)
+
+    def test_image_url_must_be_allowed_https_host(self):
+        for url in (
+            'http://image.tmdb.org/t/p/w185/poster.jpg',
+            'https://evil.example/poster.jpg',
+            'https://user:pass@image.tmdb.org/poster.jpg',
+            'https://image.tmdb.org:8443/poster.jpg',
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValidationError):
+                    services.create_item(
+                        self.alice,
+                        self.movie,
+                        f'Bad poster {url}',
+                        'https://example.com/bad-poster',
+                        main_image_url=url,
+                    )
+
+    def test_image_url_accepts_tmdb_host(self):
+        item = services.create_item(
+            self.alice,
+            self.movie,
+            'Good Poster',
+            'https://example.com/good-poster',
+            main_image_url='https://image.tmdb.org/t/p/w185/poster.jpg',
+        )
+        self.assertEqual(
+            item.main_image_url,
+            'https://image.tmdb.org/t/p/w185/poster.jpg',
+        )
+
+
 class CategoryDeletionCopyTests(AppTestCase):
     def test_delete_category_copies_for_other_users_and_relinks(self):
         services.accept_category(self.bob, self.story)

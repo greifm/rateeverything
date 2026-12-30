@@ -4,7 +4,7 @@
   <h1>Log in</h1>
   <form method="post">
     {% csrf_token %}
-    {{ form.as_p }}
+    {% include "ratings/_form_fields.html" %}
     <input type="hidden" name="next" value="{{ next }}">
     <div class="actions">
       <button class="button" type="submit">Log in</button>

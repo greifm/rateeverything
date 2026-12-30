@@ -44,6 +44,7 @@ def create_list(user, name, description=''):
             entity_id=user_list.pk,
             summary=f'Created list "{user_list.name}"',
             details={'name': user_list.name},
+            user_list=user_list,
         )
     return user_list
 
@@ -72,6 +73,7 @@ def update_list(user, user_list, name, description=''):
             entity_id=user_list.pk,
             summary=f'Updated list "{user_list.name}"',
             details={'from': old_name, 'to': user_list.name},
+            user_list=user_list,
         )
     return user_list
 
@@ -88,6 +90,7 @@ def soft_delete_list(user, user_list):
         entity_type=AuditEvent.EntityType.USER_LIST,
         entity_id=user_list.pk,
         summary=f'Deleted list "{user_list.name}"',
+        user_list=user_list,
     )
     return user_list
 
@@ -114,6 +117,7 @@ def add_item(user, user_list, item):
             summary=f'Added "{item.name}" to list "{user_list.name}"',
             details={'list': user_list.name},
             item=item,
+            user_list=user_list,
         )
     return entry
 
@@ -137,6 +141,7 @@ def remove_item(user, user_list, item):
             summary=f'Removed "{item.name}" from list "{user_list.name}"',
             details={'list': user_list.name},
             item=item,
+            user_list=user_list,
         )
 
 

@@ -1,9 +1,10 @@
 import os
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from lists import services as list_services
@@ -12,8 +13,6 @@ from ratings import providers, services
 from ratings.models import Category, Item, Rating, RatingSystem, Subject
 
 User = get_user_model()
-
-DEFAULT_UAT_PASSWORD = 'UAT-Password-2026!'
 
 FALLBACK_MOVIES = [
     {
@@ -58,7 +57,23 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        password = os.environ.get('UAT_PASSWORD', DEFAULT_UAT_PASSWORD)
+        if not settings.DEBUG:
+            raise CommandError(
+                'seed_uat is only available when DEBUG=True for local/UAT use.'
+            )
+        password = os.environ.get('UAT_PASSWORD', '')
+        if not password:
+            raise CommandError(
+                'Set UAT_PASSWORD to a strong UAT password before seeding.'
+            )
+        if len(password) < 12:
+            raise CommandError(
+                'UAT_PASSWORD must be at least 12 characters.'
+            )
+        if password == 'UAT-Password-2026!':
+            raise CommandError(
+                'The retired default UAT password is not allowed.'
+            )
         offline = options['offline']
         movie = Subject.objects.get(slug='movie')
         cafe = Subject.objects.get(slug='cafe')
@@ -273,13 +288,9 @@ class Command(BaseCommand):
             'Accounts: uat_alice (Content Admins), uat_bob, uat_carol, '
             'uat_superuser (superuser)'
         )
-        self.stdout.write(f'Password for all UAT accounts: {password}')
-        if password == DEFAULT_UAT_PASSWORD:
-            self.stdout.write(
-                self.style.WARNING(
-                    'Using the default UAT password; set UAT_PASSWORD to override.'
-                )
-            )
+        self.stdout.write(
+            'All UAT accounts use the password supplied in UAT_PASSWORD.'
+        )
 
     def _fetch_results(self, subject, query, suburb, offline, fallback):
         results = []

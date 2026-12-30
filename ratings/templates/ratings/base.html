@@ -7,8 +7,10 @@
   <title>{% block title %}RateEverything{% endblock %}</title>
   <link rel="icon" href="{% static 'ratings/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% versioned_static 'ratings/style.css' %}">
+  <script src="{% versioned_static 'ratings/site.js' %}" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="{% url 'ratings:home' %}">
@@ -22,16 +24,18 @@
           <rect x="4" y="6" width="1" height="1" fill="#2fd02f"/>
           <rect x="3" y="7" width="1" height="1" fill="#2fd02f"/>
         </svg>
-        <span class="brand-mark">[R]</span> RATE_EVERYTHING<span class="cursor">▊</span>
+        <span class="brand-mark" aria-hidden="true">[R]</span> RATE_EVERYTHING<span class="cursor" aria-hidden="true">▊</span>
       </a>
       <nav class="nav" aria-label="Primary">
-        <a href="{% url 'ratings:home' %}">HOME</a>
+        <a href="{% url 'ratings:home' %}"{% if request.path == '/' %} aria-current="page"{% endif %}>HOME</a>
         {% for subject in nav_subjects %}
-          <a href="{{ subject.get_absolute_url }}">{{ subject.name|upper }}</a>
+          <a href="{{ subject.get_absolute_url }}"{% if subject.get_absolute_url in request.path %} aria-current="true"{% endif %}>{{ subject.name|upper }}</a>
         {% endfor %}
-        <a href="{% url 'lists:home' %}">LISTS</a>
-        <a href="{% url 'ratings:rating_system_list' %}">SYSTEMS</a>
-        <a href="{% url 'ratings:item_table' %}">ADVANCED</a>
+        <a href="{% url 'lists:home' %}"{% if request.resolver_match.namespace == 'lists' %} aria-current="true"{% endif %}>LISTS</a>
+        <a href="{% url 'ratings:rating_system_list' %}"{% if request.resolver_match.namespace == 'ratings' and request.resolver_match.url_name == 'rating_system_list' %} aria-current="true"{% endif %}>SYSTEMS</a>
+        <a href="{% url 'ratings:item_table' %}"{% if request.resolver_match.namespace == 'ratings' and request.resolver_match.url_name == 'item_table' %} aria-current="true"{% endif %}>ADVANCED</a>
+      </nav>
+      <div class="header-tools">
         <form method="post" action="{% url 'ratings:toggle_theme' %}" class="theme-toggle-form">
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -45,8 +49,8 @@
             </svg>
           </button>
         </form>
-      </nav>
-      <div class="status" aria-hidden="true"><span class="status-dot">●</span> SYS.READY</div>
+        <div class="status" aria-hidden="true"><span class="status-dot">●</span> SYS.READY</div>
+      </div>
       <nav class="nav nav-account" aria-label="Account">
         {% if user.is_authenticated %}
           <a href="{% url 'ratings:user_public' user.username %}">{{ user.username }}</a>
@@ -62,9 +66,9 @@
       </nav>
     </div>
   </header>
-  <main class="wrap">
+  <main class="wrap" id="main" tabindex="-1">
     {% if messages %}
-      <ul class="messages">
+      <ul class="messages" role="status" aria-live="polite">
         {% for message in messages %}
           <li class="message {{ message.tags }}">{{ message }}</li>
         {% endfor %}

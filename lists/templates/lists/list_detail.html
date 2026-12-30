@@ -2,7 +2,7 @@
 {% load ratings_tags %}
 {% block title %}{{ user_list.name }} · Lists{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'lists:home' %}">Lists</a> / {{ user_list.name }}</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'lists:home' %}">Lists</a> / {{ user_list.name }}</nav>
   <h1>{{ user_list.name }}</h1>
   <p class="meta">
     by <a href="{% url 'ratings:user_public' user_list.owner.username %}">{{ user_list.owner.username }}</a>
@@ -13,7 +13,7 @@
   {% if can_edit %}
     <div class="actions">
       <a class="button" href="{% url 'lists:list_edit' user_list.pk %}">EDIT LIST</a>
-      <form method="post" action="{% url 'lists:list_delete' user_list.pk %}" onsubmit="return confirm('Delete this list? It will be hidden until a superuser restores it.');">
+      <form method="post" action="{% url 'lists:list_delete' user_list.pk %}" data-confirm="Delete this list? It will be hidden until a superuser restores it.">
         {% csrf_token %}
         <button class="button danger" type="submit">DELETE LIST</button>
       </form>
@@ -23,14 +23,15 @@
   <h2>Items</h2>
   {% if rows %}
     <table class="table">
+      <caption class="visually-hidden">Items in this list</caption>
       <thead>
         <tr>
-          <th>#</th>
-          <th>Item</th>
-          <th>Subject</th>
-          <th>Average</th>
-          <th>Ratings</th>
-          {% if can_edit %}<th>Actions</th>{% endif %}
+          <th scope="col">#</th>
+          <th scope="col">Item</th>
+          <th scope="col">Subject</th>
+          <th scope="col">Average</th>
+          <th scope="col">Ratings</th>
+          {% if can_edit %}<th scope="col">Actions</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -46,7 +47,7 @@
                 <form method="post" action="{% url 'lists:list_remove_item' user_list.pk row.item.pk %}">
                   {% csrf_token %}
                   <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                  <button class="button small danger" type="submit">REMOVE</button>
+                  <button class="button small danger" type="submit" aria-label="Remove {{ row.item.name }} from {{ user_list.name }}">REMOVE</button>
                 </form>
               </td>
             {% endif %}

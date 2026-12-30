@@ -1,7 +1,7 @@
 {% extends "ratings/base.html" %}
 {% block title %}{{ system.name }} · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'ratings:rating_system_list' %}">Rating systems</a> / {{ system.name }}</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:rating_system_list' %}">Rating systems</a> / {{ system.name }}</nav>
   <h1>{{ system.name }} <span class="badge">max {{ system.max_value }}</span></h1>
   <p class="meta">
     Owned by <a href="{% url 'ratings:user_public' system.owner.username %}">{{ system.owner.username }}</a>
@@ -16,7 +16,7 @@
       <a class="button" href="{% url 'ratings:rating_system_edit' system.pk %}">Edit</a>
     {% endif %}
     {% if can_delete %}
-      <form method="post" action="{% url 'ratings:rating_system_delete' system.pk %}" onsubmit="return confirm('Delete this rating system? Every user with active ratings on it receives their own copy.');">
+      <form method="post" action="{% url 'ratings:rating_system_delete' system.pk %}" data-confirm="Delete this rating system? Every user with active ratings on it receives their own copy.">
         {% csrf_token %}
         <button class="button danger" type="submit">Delete</button>
       </form>
@@ -43,7 +43,8 @@
         <p>{{ version.description }}</p>
       {% else %}
         <table class="table">
-          <thead><tr><th>From</th><th>To</th><th>Description</th></tr></thead>
+          <caption class="visually-hidden">Ranges for version {{ version.label }}</caption>
+          <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Description</th></tr></thead>
           <tbody>
             {% for band in version.bands.all %}
               <tr>
@@ -61,10 +62,10 @@
   {% empty %}
     <p class="meta">No versions yet.</p>
   {% endfor %}
-  {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' %}
+  {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' pagination_label='Versions pagination' %}
 
   <h2>Public history</h2>
   {% include "ratings/_history.html" with events=events %}
-  {% include "ratings/_pagination.html" with page_obj=events_page_obj page_param='events_page' %}
+  {% include "ratings/_pagination.html" with page_obj=events_page_obj page_param='events_page' pagination_label='Public history pagination' %}
   <p><a class="button" href="{% url 'ratings:rating_system_list' %}">Back to rating systems</a></p>
 {% endblock %}

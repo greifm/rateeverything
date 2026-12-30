@@ -1,12 +1,13 @@
 {% load ratings_tags %}
 {% if rows %}
   <table class="table">
+    <caption class="visually-hidden">{{ caption|default:"Top rated items" }}</caption>
     <thead>
       <tr>
-        <th>#</th>
-        <th>Item</th>
-        <th>Score</th>
-        <th>Ratings</th>
+        <th scope="col">#</th>
+        <th scope="col">Item</th>
+        <th scope="col">Score</th>
+        <th scope="col">Ratings</th>
       </tr>
     </thead>
     <tbody>

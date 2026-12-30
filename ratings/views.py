@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
@@ -47,6 +48,7 @@ def _active_item(pk):
         Item.objects.select_related('subject', 'created_by'),
         pk=pk,
         is_deleted=False,
+        subject__is_deleted=False,
     )
 
 
@@ -55,6 +57,7 @@ def _active_category(pk):
         Category.objects.select_related('subject', 'created_by'),
         pk=pk,
         is_deleted=False,
+        subject__is_deleted=False,
     )
 
 
@@ -71,14 +74,29 @@ def _ensure_editor(user, owner_id):
         raise PermissionDenied
 
 
-def _search_results(subject, query, suburb=''):
+def _search_results(request, subject, query, suburb=''):
     if not query:
         return [], None
     try:
-        results = providers.search_subject(subject, query, suburb=suburb)
+        results = providers.search_subject(
+            subject,
+            query,
+            suburb=suburb,
+            throttle_key=f'user:{request.user.pk}',
+        )
     except providers.ProviderError as error:
         return [], str(error)
-    return results, None
+    signed_results = []
+    for result in results:
+        signed = dict(result)
+        signed['token'] = services.sign_item_result(
+            subject,
+            result.get('external_url', ''),
+            result.get('external_id', ''),
+            result.get('image_url', ''),
+        )
+        signed_results.append(signed)
+    return signed_results, None
 
 
 def _item_create_context(
@@ -615,6 +633,8 @@ def item_table(request):
     direction = request.GET.get('dir')
     if direction not in ('asc', 'desc'):
         direction = 'asc' if sort in ('item', 'subject') else 'desc'
+    sort_aria = 'ascending' if direction == 'asc' else 'descending'
+    sort_marker = '▲' if direction == 'asc' else '▼'
 
     def sort_value(row):
         if sort == 'item':
@@ -652,6 +672,8 @@ def item_table(request):
             'subject_filter': subject_filter,
             'sort': sort,
             'direction': direction,
+            'sort_aria': sort_aria,
+            'sort_marker': sort_marker,
             'sort_links': sort_links,
         },
     )
@@ -674,27 +696,31 @@ def item_create(request, slug):
     provider_info = providers.provider_info(subject)
 
     if request.method == 'POST':
-        select_form = forms.ItemSelectForm(request.POST)
-        query = request.POST.get('query', '')
-        suburb = request.POST.get('suburb', '')
+        select_form = forms.ItemSelectForm(request.POST, subject=subject)
+        search_form = forms.ItemSearchForm(request.POST, subject=subject)
+        query = ''
+        suburb = ''
+        if search_form.is_valid():
+            query = search_form.cleaned_data['query']
+            suburb = search_form.cleaned_data.get('suburb', '')
         if select_form.is_valid():
+            selected = select_form.selected_result
             try:
                 item = services.create_item(
                     request.user,
                     subject,
                     select_form.cleaned_data['name'],
-                    select_form.cleaned_data['external_url'],
-                    select_form.cleaned_data['external_id'],
-                    select_form.cleaned_data['image_url'],
+                    selected['external_url'],
+                    selected['external_id'],
+                    selected['main_image_url'],
                 )
             except ValidationError as error:
                 _add_service_errors(select_form, error)
             else:
                 messages.success(request, 'Item added.')
                 return redirect(item)
-        results, search_error = _search_results(subject, query, suburb)
-        search_form = forms.ItemSearchForm(
-            initial={'query': query, 'suburb': suburb}, subject=subject
+        results, search_error = _search_results(
+            request, subject, query, suburb
         )
         return render(
             request,
@@ -717,7 +743,7 @@ def item_create(request, slug):
     if search_form.is_valid():
         query = search_form.cleaned_data['query']
         suburb = search_form.cleaned_data.get('suburb', '')
-    results, search_error = _search_results(subject, query, suburb)
+    results, search_error = _search_results(request, subject, query, suburb)
     return render(
         request,
         'ratings/item_create.html',
@@ -725,7 +751,7 @@ def item_create(request, slug):
             subject,
             provider_info,
             search_form,
-            forms.ItemSelectForm(),
+            forms.ItemSelectForm(subject=subject),
             query,
             suburb,
             results,
@@ -740,15 +766,26 @@ def item_create_incomplete(request, slug):
     subject = _active_subject(slug)
     if subject.provider != Subject.Provider.NOMINATIM:
         raise Http404
-    query = request.POST.get('query', '').strip()
-    suburb = request.POST.get('suburb', '').strip()
-    if not query:
+    search_form = forms.ItemSearchForm(request.POST, subject=subject)
+    target = reverse('ratings:item_create', kwargs={'slug': subject.slug})
+    if not search_form.is_valid():
         messages.error(
-            request, 'Enter a cafe name before creating an incomplete item.'
+            request, 'Enter a cafe name (maximum 200 characters).'
         )
-        return redirect(
-            reverse('ratings:item_create', kwargs={'slug': subject.slug})
+        return redirect(target)
+    query = search_form.cleaned_data['query']
+    suburb = search_form.cleaned_data.get('suburb', '')
+    throttle_key = f'ratings:incomplete-item:{request.user.pk}'
+    if cache.get(throttle_key):
+        messages.error(
+            request, 'Please wait a moment before adding another item.'
         )
+        return redirect(target)
+    cache.set(
+        throttle_key,
+        True,
+        timeout=settings.INCOMPLETE_ITEM_THROTTLE_SECONDS,
+    )
     try:
         item = services.create_incomplete_item(
             request.user, subject, query, suburb
@@ -758,9 +795,6 @@ def item_create_incomplete(request, slug):
             messages.error(request, message)
         from urllib.parse import urlencode
 
-        target = reverse(
-            'ratings:item_create', kwargs={'slug': subject.slug}
-        )
         return redirect(
             f'{target}?{urlencode({"query": query, "suburb": suburb})}'
         )
@@ -1273,6 +1307,8 @@ def rating_edit(request, pk):
     )
     if rating.item.is_deleted or rating.category.is_deleted:
         raise Http404
+    if rating.item.subject.is_deleted or rating.category.subject.is_deleted:
+        raise Http404
     _ensure_editor(request.user, rating.user_id)
     initial = {'score': rating.score}
     form = forms.RatingForm(
@@ -1396,7 +1432,7 @@ def user_public(request, username):
 
 
 def user_history(request, username):
-    user = get_object_or_404(User, username=username)
+    user = get_object_or_404(User, username=username, is_active=True)
     events = services.public_user_events(user)
     page_obj = _paginate(request, events)
     return render(

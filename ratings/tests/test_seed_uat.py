@@ -1,32 +1,36 @@
 from io import StringIO
+import os
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.core.management import call_command
-from django.test import TestCase
+from django.core.management import CommandError, call_command
+from django.test import TestCase, override_settings
 
 from lists.models import ListItem, UserList
 from ratings.models import Category, Item, Rating, RatingSystem
 
 User = get_user_model()
+TEST_UAT_PASSWORD = 'UAT-Test-Password-2026!'
 
 
+@override_settings(DEBUG=True)
 class SeedUatCommandTests(TestCase):
     def test_offline_seed_is_idempotent(self):
         out = StringIO()
-        with patch('ratings.providers.search_subject') as provider:
-            call_command('seed_uat', offline=True, stdout=out, stderr=out)
-            first_counts = {
-                'items': Item.objects.count(),
-                'categories': Category.objects.count(),
-                'systems': RatingSystem.objects.count(),
-                'ratings': Rating.objects.count(),
-                'lists': UserList.objects.count(),
-                'list_items': ListItem.objects.count(),
-                'users': User.objects.count(),
-            }
-            call_command('seed_uat', offline=True, stdout=out, stderr=out)
+        with patch.dict(os.environ, {'UAT_PASSWORD': TEST_UAT_PASSWORD}):
+            with patch('ratings.providers.search_subject') as provider:
+                call_command('seed_uat', offline=True, stdout=out, stderr=out)
+                first_counts = {
+                    'items': Item.objects.count(),
+                    'categories': Category.objects.count(),
+                    'systems': RatingSystem.objects.count(),
+                    'ratings': Rating.objects.count(),
+                    'lists': UserList.objects.count(),
+                    'list_items': ListItem.objects.count(),
+                    'users': User.objects.count(),
+                }
+                call_command('seed_uat', offline=True, stdout=out, stderr=out)
         provider.assert_not_called()
         self.assertEqual(Item.objects.count(), first_counts['items'])
         self.assertEqual(Category.objects.count(), first_counts['categories'])
@@ -39,7 +43,7 @@ class SeedUatCommandTests(TestCase):
         self.assertEqual(User.objects.count(), first_counts['users'])
 
         alice = User.objects.get(username='uat_alice')
-        self.assertTrue(alice.check_password('UAT-Password-2026!'))
+        self.assertTrue(alice.check_password(TEST_UAT_PASSWORD))
         self.assertIn(
             Group.objects.get(name='Content Admins'), alice.groups.all()
         )
@@ -129,12 +133,13 @@ class SeedUatCommandTests(TestCase):
                 },
             ]
 
-        with patch(
-            'ratings.providers.search_subject', side_effect=fake_search
-        ):
-            call_command(
-                'seed_uat', stdout=StringIO(), stderr=StringIO()
-            )
+        with patch.dict(os.environ, {'UAT_PASSWORD': TEST_UAT_PASSWORD}):
+            with patch(
+                'ratings.providers.search_subject', side_effect=fake_search
+            ):
+                call_command(
+                    'seed_uat', stdout=StringIO(), stderr=StringIO()
+                )
         self.assertEqual(len(calls), 2)
         self.assertEqual({call[0] for call in calls}, {'movie', 'cafe'})
         self.assertEqual(calls[1][0], 'cafe')
@@ -147,3 +152,36 @@ class SeedUatCommandTests(TestCase):
         self.assertTrue(
             Item.objects.filter(name='UAT Live Cafe, Suburb').exists()
         )
+
+    def test_seed_requires_explicit_password(self):
+        with patch.dict(os.environ, {'UAT_PASSWORD': ''}):
+            with self.assertRaises(CommandError):
+                call_command(
+                    'seed_uat',
+                    offline=True,
+                    stdout=StringIO(),
+                    stderr=StringIO(),
+                )
+
+    def test_seed_rejects_retired_default_password(self):
+        with patch.dict(
+            os.environ, {'UAT_PASSWORD': 'UAT-Password-2026!'}
+        ):
+            with self.assertRaises(CommandError):
+                call_command(
+                    'seed_uat',
+                    offline=True,
+                    stdout=StringIO(),
+                    stderr=StringIO(),
+                )
+
+    @override_settings(DEBUG=False)
+    def test_seed_refuses_non_debug_environment(self):
+        with patch.dict(os.environ, {'UAT_PASSWORD': TEST_UAT_PASSWORD}):
+            with self.assertRaises(CommandError):
+                call_command(
+                    'seed_uat',
+                    offline=True,
+                    stdout=StringIO(),
+                    stderr=StringIO(),
+                )

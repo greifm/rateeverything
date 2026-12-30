@@ -2,7 +2,7 @@
 {% load ratings_tags %}
 {% block title %}{{ profile_user.username }} · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'ratings:home' %}">Home</a> / {{ profile_user.username }}</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:home' %}">Home</a> / {{ profile_user.username }}</nav>
   <h1>{{ profile_user.username }}</h1>
   <p class="meta">
     <a href="{% url 'ratings:user_history' profile_user.username %}">Public history</a>
@@ -10,6 +10,7 @@
   </p>
   <p class="meta">Only the username is shown. Personal details and private profile data never appear here.</p>
 
+  <h2 class="visually-hidden">Profile summary</h2>
   <div class="grid">
     <article class="card"><h3>{{ stats.ratings }}</h3><p class="meta">RATINGS</p></article>
     <article class="card"><h3>{{ stats.items }}</h3><p class="meta">ITEMS RATED</p></article>
@@ -20,14 +21,15 @@
   {% for subject_list in top_lists %}
     <h3>{{ subject_list.subject.name }}</h3>
     <table class="table">
+      <caption class="visually-hidden">Top rated items in {{ subject_list.subject.name }}</caption>
       <thead>
         <tr>
-          <th>#</th>
-          <th>Item</th>
-          <th>{{ profile_user.username }}'s rating</th>
-          <th>Average</th>
-          <th>Difference</th>
-          <th>Ratings</th>
+          <th scope="col">#</th>
+          <th scope="col">Item</th>
+          <th scope="col">{{ profile_user.username }}'s rating</th>
+          <th scope="col">Average</th>
+          <th scope="col">Difference</th>
+          <th scope="col">Ratings</th>
         </tr>
       </thead>
       <tbody>

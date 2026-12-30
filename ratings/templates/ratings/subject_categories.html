@@ -1,13 +1,13 @@
 {% extends "ratings/base.html" %}
 {% block title %}Categories · {{ subject.name }} · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs">
+  <nav class="crumbs" aria-label="Breadcrumb">
     <a href="{% url 'ratings:home' %}">Subjects</a>
     / <a href="{% url 'ratings:subject_detail' subject.slug %}">{{ subject.name }}</a>
     / Categories
   </nav>
   <h1>Categories for {{ subject.name }}</h1>
-  <p class="meta">Categories are shared across all users. Add categories to your list to see them on {{ subject.name }} item pages, and choose the category that represents your overall view of {{ subject.name }}.</p>
+  <p class="meta">Add categories to your list to show them on item pages, then choose one as your overall category for {{ subject.name }}.</p>
 
   <div class="actions">
     <a class="button" href="{% url 'ratings:subject_detail' subject.slug %}">← BACK TO {{ subject.name|upper }}</a>
@@ -40,22 +40,22 @@
               <form method="post" action="{% url 'ratings:category_toggle_accept' row.category.pk %}">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{{ request.get_full_path }}#category-{{ row.category.pk }}">
-                <button class="button small" type="submit">
+                <button class="button small" type="submit" aria-label="{% if row.is_accepted %}Remove {{ row.category.name }} from my categories{% else %}Add {{ row.category.name }} to my categories{% endif %}">
                   {% if row.is_accepted %}REMOVE FROM MY CATEGORIES{% else %}ADD TO MY CATEGORIES{% endif %}
                 </button>
               </form>
               {% if row.can_edit %}
-                <a class="button small" href="{% url 'ratings:category_edit' row.category.pk %}">EDIT</a>
+                <a class="button small" href="{% url 'ratings:category_edit' row.category.pk %}" aria-label="Edit category {{ row.category.name }}">EDIT</a>
               {% endif %}
               {% if row.can_delete %}
-                <form method="post" action="{% url 'ratings:category_delete' row.category.pk %}" onsubmit="return confirm('Delete this category? Its ratings will be hidden until a superuser restores it.');">
+                <form method="post" action="{% url 'ratings:category_delete' row.category.pk %}" data-confirm="Delete this category? Its ratings will be hidden until a superuser restores it.">
                   {% csrf_token %}
-                  <button class="button small danger" type="submit">DELETE</button>
+                  <button class="button small danger" type="submit" aria-label="Delete category {{ row.category.name }}">DELETE</button>
                 </form>
               {% endif %}
               <form method="post" action="{% url 'ratings:category_copy' row.category.pk %}">
                 {% csrf_token %}
-                <button class="button small" type="submit">COPY</button>
+                <button class="button small" type="submit" aria-label="Copy category {{ row.category.name }}">COPY</button>
               </form>
             </div>
           {% endif %}

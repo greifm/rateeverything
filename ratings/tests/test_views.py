@@ -1,8 +1,11 @@
 from datetime import timedelta
 from decimal import Decimal
+import re
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -47,6 +50,20 @@ class PublicViewTests(AppTestCase):
         self.assertContains(response, 'Switch to light mode')
         self.assertContains(response, 'ratings/style.css?v=')
 
+    def test_security_headers_and_content_security_policy(self):
+        response = self.client.get(reverse('ratings:home'))
+        csp = response['Content-Security-Policy']
+        self.assertIn("default-src 'self'", csp)
+        self.assertIn("img-src 'self' https://image.tmdb.org data:", csp)
+        nonce = re.search(r"'nonce-([^']+)'", csp).group(1)
+        self.assertContains(response, f'<script nonce="{nonce}">')
+        self.assertEqual(response['X-Frame-Options'], 'DENY')
+        self.assertEqual(response['X-Content-Type-Options'], 'nosniff')
+        self.assertEqual(response['Referrer-Policy'], 'same-origin')
+        self.assertIn('camera=()', response['Permissions-Policy'])
+        self.assertContains(response, 'class="skip-link"')
+        self.assertContains(response, 'id="main"')
+
     def test_theme_toggle_view_sets_cookie_and_renders_light_theme(self):
         home_url = reverse('ratings:home')
         response = self.client.post(
@@ -81,6 +98,22 @@ class PublicViewTests(AppTestCase):
         response = self.client.get(item.get_absolute_url())
         self.assertContains(response, 'Secret Reference Film')
         self.assertNotContains(response, 'secret.example.invalid')
+
+    def test_inactive_user_history_is_not_public(self):
+        self.bob.is_active = False
+        self.bob.save(update_fields=['is_active'])
+        self.assertEqual(
+            self.client.get(
+                reverse('ratings:user_public', args=['bob'])
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse('ratings:user_history', args=['bob'])
+            ).status_code,
+            404,
+        )
 
     def test_soft_deleted_item_returns_404(self):
         services.soft_delete_item(self.alice, self.jaws)
@@ -388,13 +421,58 @@ class ContentViewTests(AppTestCase):
         self.assertNotContains(response, 'id="categories"')
         self.assertNotContains(response, 'Your overall category')
 
+    def test_soft_deleted_subject_hides_items_and_categories(self):
+        other = services.create_item(
+            self.bob,
+            self.movie,
+            'Other Film',
+            'https://example.com/other-film',
+        )
+        Subject.objects.filter(pk=self.movie.pk).update(is_deleted=True)
+        self.movie.refresh_from_db()
+        self.assertEqual(
+            self.client.get(self.jaws.get_absolute_url()).status_code, 404
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse('ratings:category_detail', args=[self.story.pk])
+            ).status_code,
+            404,
+        )
+        with self.assertRaises(ValidationError):
+            services.create_rating(
+                self.bob,
+                other,
+                self.story,
+                self.range_system,
+                Decimal('50'),
+            )
+
+    def test_malformed_rating_system_post_is_handled(self):
+        self.client.force_login(self.alice)
+        response = self.client.post(
+            reverse(
+                'ratings:rate_item',
+                args=[self.jaws.pk, self.story.pk],
+            ),
+            {
+                'rating_system': 'not-an-integer',
+                'version': '',
+                'score': '50',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+
     def test_owner_can_create_and_edit_item(self):
         response = self.client.post(
             reverse('ratings:item_create', args=['movie']),
             {
                 'name': 'Jaws 2',
-                'external_url': 'https://www.themoviedb.org/movie/123',
-                'external_id': '123',
+                'token': services.sign_item_result(
+                    self.movie,
+                    'https://www.themoviedb.org/movie/123',
+                    '123',
+                ),
             },
         )
         item = Item.objects.get(name='Jaws 2')
@@ -421,8 +499,11 @@ class ContentViewTests(AppTestCase):
             reverse('ratings:item_create', args=['movie']),
             {
                 'name': 'jaws 1993',
-                'external_url': 'https://www.themoviedb.org/movie/1',
-                'external_id': '1',
+                'token': services.sign_item_result(
+                    self.movie,
+                    'https://www.themoviedb.org/movie/1',
+                    '1',
+                ),
             },
         )
         self.assertEqual(response.status_code, 200)
@@ -1156,6 +1237,75 @@ class AccountViewTests(AppTestCase):
         self.assertNotContains(response, 'Private State')
 
 
+@override_settings(LOGIN_RATE_LIMIT_ATTEMPTS=2, LOGIN_RATE_LIMIT_WINDOW=60)
+class LoginRateLimitTests(AppTestCase):
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        User.objects.create_user('dave', password='very-strong-pass-123')
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
+
+    def test_repeated_failed_logins_are_throttled(self):
+        url = reverse('login')
+        bad = {'username': 'dave', 'password': 'wrong-password'}
+        self.assertEqual(self.client.post(url, bad).status_code, 200)
+        self.assertEqual(self.client.post(url, bad).status_code, 200)
+        response = self.client.post(url, bad)
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response['Retry-After'], '60')
+        self.assertContains(
+            response, 'Too many authentication attempts', status_code=429
+        )
+
+    def test_successful_login_resets_failure_count(self):
+        url = reverse('login')
+        bad = {'username': 'dave', 'password': 'wrong-password'}
+        good = {'username': 'dave', 'password': 'very-strong-pass-123'}
+        self.client.post(url, bad)
+        self.assertRedirects(
+            self.client.post(url, good),
+            reverse('ratings:home'),
+        )
+        self.client.logout()
+        self.assertEqual(self.client.post(url, bad).status_code, 200)
+        self.assertEqual(self.client.post(url, bad).status_code, 200)
+        self.assertEqual(self.client.post(url, bad).status_code, 429)
+
+    @override_settings(
+        LOGIN_RATE_LIMIT_ATTEMPTS=10,
+        LOGIN_RATE_LIMIT_IP_ATTEMPTS=2,
+    )
+    def test_ip_limit_blocks_username_rotation(self):
+        url = reverse('login')
+        for username in ('unknown-one', 'unknown-two'):
+            self.client.post(
+                url,
+                {'username': username, 'password': 'wrong-password'},
+            )
+        response = self.client.post(
+            url,
+            {'username': 'unknown-three', 'password': 'wrong-password'},
+        )
+        self.assertEqual(response.status_code, 429)
+
+    @override_settings(
+        LOGIN_RATE_LIMIT_ATTEMPTS=1,
+        LOGIN_RATE_LIMIT_IP_ATTEMPTS=10,
+    )
+    def test_registration_attempts_are_throttled(self):
+        url = reverse('ratings:register')
+        bad = {
+            'username': 'new-user',
+            'password1': 'short',
+            'password2': 'short',
+        }
+        self.assertEqual(self.client.post(url, bad).status_code, 200)
+        self.assertEqual(self.client.post(url, bad).status_code, 429)
+
+
 class AdminViewTests(AppTestCase):
     def test_superuser_can_restore_item_via_admin_action(self):
         services.soft_delete_item(self.alice, self.jaws)
@@ -1207,16 +1357,15 @@ class ItemSearchViewTests(AppTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Jaws (1975)')
         self.assertContains(response, 'Use this item')
+        token = response.context['results'][0]['token']
 
         with patch('ratings.providers.search_subject', return_value=results):
             response = self.client.post(
                 url,
                 {
                     'name': 'Jaws (1975)',
-                    'external_url': 'https://www.themoviedb.org/movie/578',
-                    'external_id': '578',
+                    'token': token,
                     'query': 'Jaws',
-                    'image_url': 'https://image.tmdb.org/t/p/w185/jaws.jpg',
                 },
             )
         item = Item.objects.get(name='Jaws (1975)')
@@ -1231,6 +1380,20 @@ class ItemSearchViewTests(AppTestCase):
         self.assertNotContains(detail, 'themoviedb.org/movie/578')
         self.assertContains(detail, 'class="item-poster"')
         self.assertContains(detail, 'https://image.tmdb.org/t/p/w185/jaws.jpg')
+
+    def test_item_create_rejects_unsigned_provider_fields(self):
+        self.client.force_login(self.alice)
+        response = self.client.post(
+            reverse('ratings:item_create', args=['movie']),
+            {
+                'name': 'Unsigned Film',
+                'external_url': 'https://www.themoviedb.org/movie/999',
+                'external_id': '999',
+                'image_url': 'https://image.tmdb.org/t/p/w185/evil.jpg',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Item.objects.filter(name='Unsigned Film').exists())
 
     def test_cafe_search_result_rendering(self):
         results = [

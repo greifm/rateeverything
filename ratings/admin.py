@@ -21,6 +21,25 @@ admin.site.site_header = 'RateEverything admin'
 admin.site.site_title = 'RateEverything admin'
 
 
+class SuperuserOnlyAdminMixin:
+    """Keep private profile data and subject maintenance to superusers."""
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 class SoftDeleteAdmin(admin.ModelAdmin):
     actions = ['restore_selected']
     readonly_fields = ('created_at', 'updated_at')
@@ -66,18 +85,21 @@ class ReadOnlyContentAdmin(SoftDeleteAdmin):
 
 
 @admin.register(UserProfile)
-class UserProfileAdmin(SoftDeleteAdmin):
+class UserProfileAdmin(SuperuserOnlyAdminMixin, SoftDeleteAdmin):
     list_display = ('user', 'country', 'state', 'is_deleted')
     search_fields = ('user__username',)
     list_filter = ('is_deleted',)
 
 
 @admin.register(Subject)
-class SubjectAdmin(SoftDeleteAdmin):
+class SubjectAdmin(SuperuserOnlyAdminMixin, SoftDeleteAdmin):
     list_display = ('name', 'slug', 'external_database_name', 'provider', 'is_deleted')
     search_fields = ('name', 'slug', 'external_database_name')
     list_filter = ('is_deleted', 'provider')
     prepopulated_fields = {'slug': ('name',)}
+
+    def get_readonly_fields(self, request, obj=None):
+        return ('created_at', 'updated_at', 'is_deleted')
 
 
 @admin.register(Item)
@@ -187,7 +209,14 @@ class AuditEventAdmin(admin.ModelAdmin):
     list_filter = ('action', 'entity_type')
     search_fields = ('summary', 'actor__username')
     readonly_fields = tuple(field.name for field in AuditEvent._meta.fields)
-    list_select_related = ('actor', 'item', 'category', 'rating', 'rating_system')
+    list_select_related = (
+        'actor',
+        'item',
+        'category',
+        'user_list',
+        'rating',
+        'rating_system',
+    )
 
     def has_add_permission(self, request):
         return False

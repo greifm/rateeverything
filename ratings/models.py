@@ -501,6 +501,13 @@ class AuditEvent(SoftDeleteModel):
         blank=True,
         related_name='history_events',
     )
+    user_list = models.ForeignKey(
+        'lists.UserList',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='history_events',
+    )
     rating = models.ForeignKey(
         Rating,
         on_delete=models.SET_NULL,
@@ -533,7 +540,13 @@ class AuditEvent(SoftDeleteModel):
             return False
         if self.action in {self.Action.DELETE, self.Action.RESTORE}:
             return False
-        for obj in (self.item, self.category, self.rating, self.rating_system):
+        for obj in (
+            self.item,
+            self.category,
+            self.user_list,
+            self.rating,
+            self.rating_system,
+        ):
             if obj is not None and obj.is_deleted:
                 return False
         return True

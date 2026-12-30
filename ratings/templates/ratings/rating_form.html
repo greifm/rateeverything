@@ -1,7 +1,7 @@
 {% extends "ratings/base.html" %}
 {% block title %}{% if rating %}Edit rating{% else %}Rate {{ category.name }}{% endif %} · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs">
+  <nav class="crumbs" aria-label="Breadcrumb">
     <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
     / {% if rating %}Edit rating{% else %}Rate {{ category.name }}{% endif %}
   </nav>
@@ -16,8 +16,9 @@
   {% if has_systems %}
     <form method="post">
       {% csrf_token %}
+      <p class="visually-hidden" id="version-status" role="status" aria-live="polite"></p>
       {% include "ratings/_form_fields.html" %}
-      <p class="help">"Latest version" follows every future update to the rating system. Choose "Freeze to ..." to keep this rating on a specific version.</p>
+      <p class="help" id="version-help">"Latest version" follows every future update to the rating system. Choose "Freeze to ..." to keep this rating on a specific version.</p>
       <div class="actions">
         <button class="button" type="submit">Save rating</button>
         <a class="button" href="{{ item.get_absolute_url }}">Cancel</a>
@@ -25,18 +26,19 @@
     </form>
 
     {% if rating %}
-      <form method="post" action="{% url 'ratings:rating_delete' rating.pk %}" onsubmit="return confirm('Delete this rating? It will be hidden until a superuser restores it.');">
+      <form method="post" action="{% url 'ratings:rating_delete' rating.pk %}" data-confirm="Delete this rating? It will be hidden until a superuser restores it.">
         {% csrf_token %}
         <button class="button danger" type="submit">Delete rating</button>
       </form>
     {% endif %}
 
     {{ system_versions|json_script:"system-versions" }}
-    <script>
+    <script nonce="{{ request.csp_nonce }}">
       (function () {
         const data = JSON.parse(document.getElementById("system-versions").textContent);
         const systemSelect = document.getElementById("id_rating_system");
         const versionSelect = document.getElementById("id_version");
+        const versionStatus = document.getElementById("version-status");
         if (!systemSelect || !versionSelect) return;
         function refreshVersions() {
           const versions = data[systemSelect.value] || [];
@@ -56,6 +58,11 @@
             return option.value === current;
           });
           versionSelect.value = stillThere ? current : "";
+          if (versionStatus) {
+            const selected = systemSelect.options[systemSelect.selectedIndex];
+            versionStatus.textContent = "Version choices updated for " +
+              (selected ? selected.textContent : "the selected rating system") + ".";
+          }
         }
         systemSelect.addEventListener("change", refreshVersions);
       })();

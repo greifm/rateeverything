@@ -107,3 +107,18 @@ class ProviderTests(TestCase):
             providers.search_subject(self.cafe, 'first')
             with self.assertRaises(providers.ProviderError):
                 providers.search_subject(self.cafe, 'second')
+
+    @override_settings(PROVIDER_THROTTLE_SECONDS=1)
+    def test_nominatim_throttle_is_per_key(self):
+        payload = []
+        with patch('ratings.providers._http_get_json', return_value=payload):
+            providers.search_subject(
+                self.cafe, 'first', throttle_key='user:1'
+            )
+            with self.assertRaises(providers.ProviderError):
+                providers.search_subject(
+                    self.cafe, 'second', throttle_key='user:1'
+                )
+            providers.search_subject(
+                self.cafe, 'other user', throttle_key='user:2'
+            )

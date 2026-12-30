@@ -11,6 +11,7 @@
     {% endif %}
   </div>
 
+  <h2 class="visually-hidden">All rating systems</h2>
   {% if rows %}
     <ul class="card-list">
       {% for row in rows %}
@@ -25,20 +26,20 @@
           {% endif %}
           <p class="meta">Owned by <a href="{% url 'ratings:user_public' row.system.owner.username %}">{{ row.system.owner.username }}</a></p>
           <div class="actions">
-            <a class="button small" href="{{ row.system.get_absolute_url }}">View</a>
+            <a class="button small" href="{{ row.system.get_absolute_url }}" aria-label="View rating system {{ row.system.name }}">View</a>
             {% if user.is_authenticated %}
               <form method="post" action="{% url 'ratings:rating_system_copy' row.system.pk %}">
                 {% csrf_token %}
-                <button class="button small" type="submit">Copy</button>
+                <button class="button small" type="submit" aria-label="Copy rating system {{ row.system.name }}">Copy</button>
               </form>
             {% endif %}
             {% if row.can_edit %}
-              <a class="button small" href="{% url 'ratings:rating_system_edit' row.system.pk %}">Edit</a>
+              <a class="button small" href="{% url 'ratings:rating_system_edit' row.system.pk %}" aria-label="Edit rating system {{ row.system.name }}">Edit</a>
             {% endif %}
             {% if row.can_delete %}
-              <form method="post" action="{% url 'ratings:rating_system_delete' row.system.pk %}" onsubmit="return confirm('Delete this rating system? Every user with active ratings on it receives their own copy.');">
+              <form method="post" action="{% url 'ratings:rating_system_delete' row.system.pk %}" data-confirm="Delete this rating system? Every user with active ratings on it receives their own copy.">
                 {% csrf_token %}
-                <button class="button small danger" type="submit">Delete</button>
+                <button class="button small danger" type="submit" aria-label="Delete rating system {{ row.system.name }}">Delete</button>
               </form>
             {% endif %}
           </div>

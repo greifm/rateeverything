@@ -1,7 +1,7 @@
 {% extends "ratings/base.html" %}
 {% block title %}{% if user_list %}Edit {{ user_list.name }}{% else %}New list{% endif %} · Lists{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'lists:home' %}">Lists</a> / {% if user_list %}{{ user_list.name }}{% else %}New list{% endif %}</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'lists:home' %}">Lists</a> / {% if user_list %}{{ user_list.name }}{% else %}New list{% endif %}</nav>
   <h1>{% if user_list %}Edit list{% else %}New list{% endif %}</h1>
   <p class="meta">Lists are public and can contain items from any subject.</p>
   <form method="post">

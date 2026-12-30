@@ -1,7 +1,7 @@
 {% extends "ratings/base.html" %}
 {% block title %}History of {{ item.name }} · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{{ item.get_absolute_url }}">{{ item.name }}</a> / History</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ item.get_absolute_url }}">{{ item.name }}</a> / History</nav>
   <h1>History of {{ item.name }} {% include "ratings/_item_badge.html" %}</h1>
   <p class="meta">Public changes to the item and its ratings. Deleted content and administrative events are not shown here.</p>
   {% include "ratings/_history.html" with events=events %}

@@ -1,6 +1,6 @@
 {% load ratings_tags %}
 {% if page_obj.paginator.num_pages > 1 %}
-  <nav class="pagination" aria-label="Pagination">
+  <nav class="pagination" aria-label="{% if pagination_label %}{{ pagination_label }}{% else %}Pagination{% endif %}">
     {% if page_obj.has_previous %}
       <a class="button small" href="{% page_url page_obj.previous_page_number page_param %}">← PREV</a>
     {% endif %}

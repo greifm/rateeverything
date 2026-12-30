@@ -1,7 +1,7 @@
 {% extends "ratings/base.html" %}
 {% block title %}{{ profile_user.username }} · top list{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'ratings:user_public' profile_user.username %}">{{ profile_user.username }}</a> / Top list</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:user_public' profile_user.username %}">{{ profile_user.username }}</a> / Top list</nav>
   <h1>{{ profile_user.username }} — automatic top list</h1>
   <p class="meta">Ranked by {{ profile_user.username }}'s own overall score for each item.</p>
 
@@ -11,7 +11,7 @@
   <h2>Top items by subject</h2>
   {% for subject_list in subject_lists %}
     <h3>{{ subject_list.subject.name }}</h3>
-    {% include "lists/_top_table.html" with rows=subject_list.items %}
+    {% include "lists/_top_table.html" with rows=subject_list.items caption=subject_list.subject.name %}
   {% empty %}
     <p class="meta">This user has not rated any items yet.</p>
   {% endfor %}

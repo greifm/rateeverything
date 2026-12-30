@@ -2,10 +2,10 @@
 {% load ratings_tags %}
 {% block title %}{{ item.name }} · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'ratings:subject_detail' item.subject.slug %}">{{ item.subject.name }}</a> / {{ item.name }}</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:subject_detail' item.subject.slug %}">{{ item.subject.name }}</a> / {{ item.name }}</nav>
   <header class="item-header">
     {% if item.main_image_url and item.subject.slug == "movie" %}
-      <img class="item-poster" src="{{ item.main_image_url }}" alt="Main image for {{ item.name }}" loading="lazy">
+      <img class="item-poster" src="{{ item.main_image_url }}" alt="Poster for {{ item.name }}" width="185" height="278" loading="lazy" decoding="async" referrerpolicy="no-referrer">
     {% endif %}
     <div class="item-header-text">
       <h1>{{ item.name }} {% include "ratings/_item_badge.html" %}</h1>
@@ -22,7 +22,7 @@
             <a class="button small" href="{% url 'ratings:item_edit' item.pk %}">EDIT ITEM</a>
           {% endif %}
           {% if can_delete_item %}
-            <form method="post" action="{% url 'ratings:item_delete' item.pk %}" onsubmit="return confirm('Delete this item? It and its ratings will be hidden until a superuser restores it.');">
+            <form method="post" action="{% url 'ratings:item_delete' item.pk %}" data-confirm="Delete this item? It and its ratings will be hidden until a superuser restores it.">
               {% csrf_token %}
               <button class="button small danger" type="submit">DELETE ITEM</button>
             </form>
@@ -39,7 +39,7 @@
     <div>
       <h2>Overall</h2>
       {% if user_overall_rows %}
-        <p class="meta">Mean of {{ user_overall_count }} user{{ user_overall_count|pluralize }} overall score{{ user_overall_count|pluralize }}. Each user's overall is their normalised primary-category score, or their weighted category summary when they have no primary category.</p>
+        <p class="meta">Mean of {{ user_overall_count }} user{{ user_overall_count|pluralize }} overall score{{ user_overall_count|pluralize }}. Each user's overall is their primary-category score, or a weighted category summary when no primary is set.</p>
         {% if user_overall_count > user_overall_rows|length %}
           <p class="meta">Showing the top {{ user_overall_rows|length }} of {{ user_overall_count }} users with overall scores.</p>
         {% endif %}
@@ -64,11 +64,12 @@
       </div>
       {% if category_rows %}
         <table class="table">
+          <caption class="visually-hidden">Categories and your ratings for this item</caption>
           <thead>
             <tr>
-              <th>Category</th>
-              <th>Your rating</th>
-              <th>Actions</th>
+              <th scope="col">Category</th>
+              <th scope="col">Your rating</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -96,24 +97,24 @@
                   <div class="actions">
                     {% if user.is_authenticated %}
                       {% if row.user_rating %}
-                        <a class="button small" href="{% url 'ratings:rating_edit' row.user_rating.pk %}">EDIT RATING</a>
+                        <a class="button small" href="{% url 'ratings:rating_edit' row.user_rating.pk %}" aria-label="Edit your {{ row.category.name }} rating for {{ item.name }}">EDIT RATING</a>
                       {% else %}
-                        <a class="button small" href="{% url 'ratings:rate_item' item.pk row.category.pk %}">RATE</a>
+                        <a class="button small" href="{% url 'ratings:rate_item' item.pk row.category.pk %}" aria-label="Rate {{ row.category.name }} for {{ item.name }}">RATE</a>
                       {% endif %}
                     {% endif %}
                     {% if user.is_authenticated and row.can_edit_category %}
-                      <a class="button small" href="{% url 'ratings:category_edit' row.category.pk %}">EDIT CATEGORY</a>
+                      <a class="button small" href="{% url 'ratings:category_edit' row.category.pk %}" aria-label="Edit category {{ row.category.name }}">EDIT CATEGORY</a>
                     {% endif %}
                     {% if user.is_authenticated and row.can_delete_category %}
-                      <form method="post" action="{% url 'ratings:category_delete' row.category.pk %}" onsubmit="return confirm('Delete this category? Its ratings will be hidden until a superuser restores it.');">
+                      <form method="post" action="{% url 'ratings:category_delete' row.category.pk %}" data-confirm="Delete this category? Its ratings will be hidden until a superuser restores it.">
                         {% csrf_token %}
-                        <button class="button small danger" type="submit">DELETE CATEGORY</button>
+                        <button class="button small danger" type="submit" aria-label="Delete category {{ row.category.name }}">DELETE CATEGORY</button>
                       </form>
                     {% endif %}
                     {% if user.is_authenticated %}
                       <form method="post" action="{% url 'ratings:category_copy' row.category.pk %}">
                         {% csrf_token %}
-                        <button class="button small" type="submit">COPY</button>
+                        <button class="button small" type="submit" aria-label="Copy category {{ row.category.name }}">COPY</button>
                       </form>
                     {% endif %}
                   </div>
@@ -167,7 +168,8 @@
         <h2>User overalls</h2>
         {% if user_overall_rows %}
           <table class="table">
-            <thead><tr><th>User</th><th>Overall</th></tr></thead>
+            <caption class="visually-hidden">User overall scores for this item</caption>
+            <thead><tr><th scope="col">User</th><th scope="col">Overall</th></tr></thead>
             <tbody>
               {% for row in user_overall_rows %}
                 <tr>
@@ -205,10 +207,10 @@
                 </span>
                 {% if row.can_edit %}
                   <div class="actions">
-                    <a class="button small" href="{% url 'ratings:rating_edit' row.rating.pk %}">EDIT</a>
-                    <form method="post" action="{% url 'ratings:rating_delete' row.rating.pk %}" onsubmit="return confirm('Delete this rating? It will be hidden until a superuser restores it.');">
+                    <a class="button small" href="{% url 'ratings:rating_edit' row.rating.pk %}" aria-label="Edit {{ row.rating.user.username }}'s {{ row.rating.category.name }} rating for {{ item.name }}">EDIT</a>
+                    <form method="post" action="{% url 'ratings:rating_delete' row.rating.pk %}" data-confirm="Delete this rating? It will be hidden until a superuser restores it.">
                       {% csrf_token %}
-                      <button class="button small danger" type="submit">DELETE</button>
+                      <button class="button small danger" type="submit" aria-label="Delete {{ row.rating.user.username }}'s {{ row.rating.category.name }} rating for {{ item.name }}">DELETE</button>
                     </form>
                   </div>
                 {% endif %}

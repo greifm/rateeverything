@@ -2,7 +2,7 @@
 {% load ratings_tags %}
 {% block title %}Site summary · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'ratings:home' %}">Home</a> / Site summary</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:home' %}">Home</a> / Site summary</nav>
   <h1>Site summary</h1>
   <p>Snapshot of everything happening on RateEverything.</p>
 
@@ -14,7 +14,8 @@
       · {{ stats.subjects }} subject{{ stats.subjects|pluralize }}
     </p>
     <table class="table">
-      <thead><tr><th>Subject</th><th>Items</th><th>Categories</th><th>Ratings</th></tr></thead>
+      <caption class="visually-hidden">Site counts by subject</caption>
+      <thead><tr><th scope="col">Subject</th><th scope="col">Items</th><th scope="col">Categories</th><th scope="col">Ratings</th></tr></thead>
       <tbody>
         {% for row in subject_summaries %}
           <tr>
@@ -59,7 +60,8 @@
     <h3>Most engaged items</h3>
     {% if hot_items %}
       <table class="table">
-        <thead><tr><th>#</th><th>Item</th><th>Subject</th><th>Ratings</th></tr></thead>
+        <caption class="visually-hidden">Most engaged items</caption>
+        <thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Subject</th><th scope="col">Ratings</th></tr></thead>
         <tbody>
           {% for row in hot_items %}
             <tr>
@@ -111,7 +113,8 @@
     </p>
     {% if top_users %}
       <table class="table">
-        <thead><tr><th>User</th><th>Ratings</th><th>Top list</th></tr></thead>
+        <caption class="visually-hidden">Users with ratings</caption>
+        <thead><tr><th scope="col">User</th><th scope="col">Ratings</th><th scope="col">Top list</th></tr></thead>
         <tbody>
           {% for member in top_users %}
             <tr>

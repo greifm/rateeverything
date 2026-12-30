@@ -1,7 +1,7 @@
 {% extends "ratings/base.html" %}
 {% block title %}{% if category %}Edit {{ category.name }}{% else %}New category{% endif %} · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'ratings:subject_detail' subject.slug %}">{{ subject.name }}</a> / <a href="{% url 'ratings:subject_categories' subject.slug %}">Categories</a> / {% if category %}{{ category.name }}{% else %}New category{% endif %}</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:subject_detail' subject.slug %}">{{ subject.name }}</a> / <a href="{% url 'ratings:subject_categories' subject.slug %}">Categories</a> / {% if category %}{{ category.name }}{% else %}New category{% endif %}</nav>
   <h1>{% if category %}Edit category{% else %}New category{% endif %}</h1>
   <p class="meta">Categories are shared by all users. Only the creator can edit one, and only Content Admins can delete it; anyone can copy it.</p>
   <form method="post">

@@ -96,6 +96,23 @@ class UserListServiceTests(AppTestCase):
         rating_services.soft_delete_item(self.alice, self.jaws)
         self.assertEqual(list(services.active_entries(user_list)), [])
 
+    def test_deleted_list_hides_its_public_history(self):
+        user_list = services.create_list(self.alice, 'Temporary')
+        services.add_item(self.alice, user_list, self.jaws)
+        services.soft_delete_list(self.alice, user_list)
+        user_list_events = [
+            event
+            for event in rating_services.public_user_events(self.alice)
+            if event.entity_type == 'user_list'
+        ]
+        item_list_events = [
+            event
+            for event in rating_services.public_item_events(self.jaws)
+            if event.entity_type == 'user_list'
+        ]
+        self.assertEqual(user_list_events, [])
+        self.assertEqual(item_list_events, [])
+
 
 class TopListServiceTests(AppTestCase):
     def setUp(self):

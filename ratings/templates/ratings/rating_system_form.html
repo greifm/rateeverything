@@ -1,38 +1,39 @@
 {% extends "ratings/base.html" %}
 {% block title %}{% if system %}Edit {{ system.name }}{% else %}New rating system{% endif %} · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'ratings:rating_system_list' %}">Rating systems</a> / {% if system %}{{ system.name }}{% else %}New{% endif %}</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:rating_system_list' %}">Rating systems</a> / {% if system %}{{ system.name }}{% else %}New{% endif %}</nav>
   <h1>{% if system %}Edit rating system{% else %}New rating system{% endif %}</h1>
   <p class="meta">Changes create a new version automatically. Range changes and structural changes are major bumps; description edits over 15 characters are major, smaller description edits are minor. The maximum never changes.</p>
 
   <form method="post">
     {% csrf_token %}
+    <p class="visually-hidden" id="form-status" role="status" aria-live="polite"></p>
     {% if form.non_field_errors %}
-      <div class="form-errors">{{ form.non_field_errors }}</div>
+      <div class="form-errors" role="alert">{{ form.non_field_errors }}</div>
     {% endif %}
 
     <div class="field">
       {{ form.name.label_tag }}
       {{ form.name }}
-      {% if form.name.help_text %}<p class="help">{{ form.name.help_text }}</p>{% endif %}
-      {{ form.name.errors }}
+      {% if form.name.help_text %}<div class="help" id="{{ form.name.auto_id }}_helptext">{{ form.name.help_text }}</div>{% endif %}
+      {% if form.name.errors %}<div role="alert">{{ form.name.errors }}</div>{% endif %}
     </div>
     <div class="field">
       {{ form.max_value.label_tag }}
       {{ form.max_value }}
-      {% if form.max_value.help_text %}<p class="help">{{ form.max_value.help_text }}</p>{% endif %}
-      {{ form.max_value.errors }}
+      {% if form.max_value.help_text %}<div class="help" id="{{ form.max_value.auto_id }}_helptext">{{ form.max_value.help_text }}</div>{% endif %}
+      {% if form.max_value.errors %}<div role="alert">{{ form.max_value.errors }}</div>{% endif %}
     </div>
-    <div class="field">
-      {{ form.kind.label_tag }}
+    <fieldset class="field">
+      <legend>{{ form.kind.label }}</legend>
       {{ form.kind }}
-      {{ form.kind.errors }}
-    </div>
+      {% if form.kind.errors %}<div role="alert">{{ form.kind.errors }}</div>{% endif %}
+    </fieldset>
     <div class="field{% if show_bands %} hidden{% endif %}" id="description-field">
       {{ form.description.label_tag }}
       {{ form.description }}
-      {% if form.description.help_text %}<p class="help">{{ form.description.help_text }}</p>{% endif %}
-      {{ form.description.errors }}
+      {% if form.description.help_text %}<div class="help" id="{{ form.description.auto_id }}_helptext">{{ form.description.help_text }}</div>{% endif %}
+      {% if form.description.errors %}<div role="alert">{{ form.description.errors }}</div>{% endif %}
     </div>
 
     <div id="bands-section" class="{% if not show_bands %}hidden{% endif %}">
@@ -40,32 +41,38 @@
       <p class="help">Ranges must be adjacent, start at 0.00, end at the maximum, and cover the whole scale. A value on a shared boundary belongs to the upper range. The final range includes the maximum. Up to {{ formset.max_num }} ranges per version.</p>
       {{ formset.management_form }}
       {% if formset.non_form_errors %}
-        <div class="form-errors">{{ formset.non_form_errors }}</div>
+        <div class="form-errors" role="alert">{{ formset.non_form_errors }}</div>
       {% endif %}
       <div id="band-rows">
         {% for band_form in formset %}
-          <div class="band-row">
-            {% if band_form.non_field_errors %}<div class="form-errors">{{ band_form.non_field_errors }}</div>{% endif %}
-            {% for field in band_form %}
-              <div class="band-field">
-                {{ field.label_tag }}
-                {{ field }}
-                {{ field.errors }}
-              </div>
-            {% endfor %}
-          </div>
+          <fieldset class="band-row">
+            <legend>Range {{ forloop.counter }}</legend>
+            {% if band_form.non_field_errors %}<div class="form-errors" role="alert">{{ band_form.non_field_errors }}</div>{% endif %}
+            <div class="band-fields">
+              {% for field in band_form %}
+                <div class="band-field">
+                  {{ field.label_tag }}
+                  {{ field }}
+                  {% if field.errors %}<div role="alert">{{ field.errors }}</div>{% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          </fieldset>
         {% endfor %}
       </div>
       <button type="button" id="add-band" class="button small">Add range row</button>
       <template id="empty-band-template">
-        <div class="band-row">
-          {% for field in formset.empty_form %}
-            <div class="band-field">
-              {{ field.label_tag }}
-              {{ field }}
-            </div>
-          {% endfor %}
-        </div>
+        <fieldset class="band-row">
+          <legend>Range</legend>
+          <div class="band-fields">
+            {% for field in formset.empty_form %}
+              <div class="band-field">
+                {{ field.label_tag }}
+                {{ field }}
+              </div>
+            {% endfor %}
+          </div>
+        </fieldset>
       </template>
     </div>
 
@@ -79,17 +86,23 @@
     </div>
   </form>
 
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
     (function () {
       const kindInputs = document.querySelectorAll("input[name='kind']");
       const bandsSection = document.getElementById("bands-section");
       const descriptionField = document.getElementById("description-field");
+      const formStatus = document.getElementById("form-status");
       if (kindInputs.length && bandsSection && descriptionField) {
         function syncKind() {
           const selected = document.querySelector("input[name='kind']:checked");
           const isRanges = !selected || selected.value === "ranges";
           bandsSection.classList.toggle("hidden", !isRanges);
           descriptionField.classList.toggle("hidden", isRanges);
+          if (formStatus) {
+            formStatus.textContent = isRanges
+              ? "Ranges section shown."
+              : "Description field shown.";
+          }
         }
         kindInputs.forEach(function (input) {
           input.addEventListener("change", syncKind);
@@ -106,6 +119,16 @@
           const html = emptyTemplate.innerHTML.replace(/__prefix__/g, index);
           bandRows.insertAdjacentHTML("beforeend", html);
           totalForms.value = index + 1;
+          const row = bandRows.lastElementChild;
+          if (row) {
+            const legend = row.querySelector("legend");
+            if (legend) legend.textContent = "Range " + (index + 1);
+            const firstInput = row.querySelector("input, select, textarea");
+            if (firstInput) firstInput.focus();
+          }
+          if (formStatus) {
+            formStatus.textContent = "Range " + (index + 1) + " added.";
+          }
         });
       }
     })();

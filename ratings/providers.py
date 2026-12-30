@@ -18,7 +18,12 @@ def _http_get_json(url, headers=None):
         with urllib.request.urlopen(
             request, timeout=settings.PROVIDER_TIMEOUT
         ) as response:
-            return json.loads(response.read().decode('utf-8'))
+            raw = response.read(settings.PROVIDER_MAX_RESPONSE_BYTES + 1)
+            if len(raw) > settings.PROVIDER_MAX_RESPONSE_BYTES:
+                raise ProviderError(
+                    'The search provider response was too large.'
+                )
+            return json.loads(raw.decode('utf-8'))
     except (
         urllib.error.URLError,
         urllib.error.HTTPError,
@@ -31,6 +36,18 @@ def _http_get_json(url, headers=None):
         ) from error
 
 
+def _throttle_search(scope, throttle_key):
+    seconds = settings.PROVIDER_THROTTLE_SECONDS
+    if seconds <= 0:
+        return
+    key = f'ratings:search:{scope}:{throttle_key or "global"}'
+    now = time.time()
+    last = cache.get(key)
+    if last is not None and now - last < seconds:
+        raise ProviderError('Please wait a moment before searching again.')
+    cache.set(key, now, timeout=seconds + 1)
+
+
 class SearchProvider:
     name = 'external database'
     attribution = ''
@@ -38,7 +55,7 @@ class SearchProvider:
     def configured(self):
         return True
 
-    def search(self, query, limit=None):
+    def search(self, query, limit=None, **kwargs):
         raise NotImplementedError
 
 
@@ -52,9 +69,10 @@ class TmdbMovieProvider(SearchProvider):
     def configured(self):
         return bool(settings.TMDB_API_KEY)
 
-    def search(self, query, limit=None, **kwargs):
+    def search(self, query, limit=None, throttle_key='global', **kwargs):
         if not settings.TMDB_API_KEY:
             raise ProviderError('TMDB_API_KEY is not configured.')
+        _throttle_search('tmdb', throttle_key)
         limit = limit or settings.PROVIDER_SEARCH_LIMIT
         params = {
             'api_key': settings.TMDB_API_KEY,
@@ -102,10 +120,17 @@ class NominatimCafeProvider(SearchProvider):
     def configured(self):
         return bool(settings.NOMINATIM_USER_AGENT)
 
-    def search(self, query, limit=None, suburb='', **kwargs):
+    def search(
+        self,
+        query,
+        limit=None,
+        suburb='',
+        throttle_key='global',
+        **kwargs,
+    ):
         if not settings.NOMINATIM_USER_AGENT:
             raise ProviderError('NOMINATIM_USER_AGENT is not configured.')
-        self._throttle()
+        _throttle_search('nominatim', throttle_key)
         limit = limit or settings.PROVIDER_SEARCH_LIMIT
         q = f'{query}, {suburb}'.strip(', ') if suburb else query
         params = {
@@ -154,18 +179,6 @@ class NominatimCafeProvider(SearchProvider):
                 }
             )
         return results
-
-    def _throttle(self):
-        seconds = settings.PROVIDER_THROTTLE_SECONDS
-        if seconds <= 0:
-            return
-        key = 'ratings:nominatim:last-search'
-        now = time.time()
-        last = cache.get(key)
-        if last is not None and now - last < seconds:
-            raise ProviderError('Please wait a moment before searching again.')
-        cache.set(key, now, timeout=seconds + 1)
-
 
 PROVIDERS = {
     'tmdb': TmdbMovieProvider(),

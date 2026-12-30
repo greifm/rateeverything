@@ -1,17 +1,17 @@
 {% extends "ratings/base.html" %}
 {% block title %}Top lists · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'lists:home' %}">Lists</a> / Top lists</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'lists:home' %}">Lists</a> / Top lists</nav>
   <h1>Top lists</h1>
   <p>Automatic rankings across all users, based on normalised overall scores.</p>
 
   <h2>Top items — all users</h2>
-  {% include "lists/_top_table.html" with rows=global_top %}
+  {% include "lists/_top_table.html" with rows=global_top caption="Top items across all users" %}
 
   <h2>Top items by subject</h2>
   {% for subject_list in subject_lists %}
     <h3>{{ subject_list.subject.name }}</h3>
-    {% include "lists/_top_table.html" with rows=subject_list.items %}
+    {% include "lists/_top_table.html" with rows=subject_list.items caption=subject_list.subject.name %}
   {% endfor %}
   {% if subject_count > subject_lists|length %}
     <p class="meta">Showing the first {{ subject_lists|length }} of {{ subject_count }} subjects.</p>

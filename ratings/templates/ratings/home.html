@@ -7,16 +7,24 @@
  █▌ RATE_EVERYTHING ▐  v0.1 · PUBLIC BETA
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
     </pre>
-    <h1 class="hero-title"><span class="typewriter">Rate everything, together.</span><span class="caret">▌</span></h1>
-    <p>Browse the things people rate, create shared categories and versioned rating systems, build lists, and keep a public history of every change.</p>
+    <h1 class="hero-title">Rate everything, together.</h1>
+    <p>Browse what people rate, compare scores, build lists, and keep a public history of every change.</p>
+    <p class="hero-links">
+      <a href="{% url 'ratings:item_table' %}">Browse all items</a>
+      <span aria-hidden="true">·</span>
+      <a href="{% url 'lists:top' %}">Top lists</a>
+      <span aria-hidden="true">·</span>
+      <a href="{% url 'ratings:rating_system_list' %}">Rating systems</a>
+    </p>
   </section>
 
   <div class="two-col">
-    <section>
+    <section class="panel">
       <h2>Hottest items <span class="meta">// most engaged</span></h2>
       {% if hot_items %}
         <table class="table">
-          <thead><tr><th>#</th><th>Item</th><th>Subject</th><th>Ratings</th></tr></thead>
+          <caption class="visually-hidden">Hottest items</caption>
+          <thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Subject</th><th scope="col">Ratings</th></tr></thead>
           <tbody>
             {% for row in hot_items %}
               <tr>
@@ -39,7 +47,8 @@
           <p class="meta">{{ hot_subject.active_rating_count }} rating{{ hot_subject.active_rating_count|pluralize }} across {{ hot_subject.active_item_count }} item{{ hot_subject.active_item_count|pluralize }}.</p>
           {% if hot_subject_items %}
             <table class="table">
-              <thead><tr><th>#</th><th>Item</th><th>Ratings</th></tr></thead>
+              <caption class="visually-hidden">Hottest items in this subject</caption>
+              <thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Ratings</th></tr></thead>
               <tbody>
                 {% for row in hot_subject_items %}
                   <tr>
@@ -64,10 +73,14 @@
   </div>
 
   <h2>Top 5 by subject</h2>
-  {% for subject_list in top_by_subject %}
-    <h3>{{ subject_list.subject.name }}</h3>
-    {% include "lists/_top_table.html" with rows=subject_list.items %}
-  {% endfor %}
+  <div class="subject-rankings">
+    {% for subject_list in top_by_subject %}
+      <section class="panel">
+        <h3>{{ subject_list.subject.name }}</h3>
+        {% include "lists/_top_table.html" with rows=subject_list.items caption=subject_list.subject.name %}
+      </section>
+    {% endfor %}
+  </div>
   <p class="meta"><a href="{% url 'lists:top' %}">See full top lists →</a></p>
 
   <h2>Subjects</h2>
@@ -84,8 +97,8 @@
         {% endif %}
         {% if user.is_authenticated %}
           <div class="actions">
-            <a class="button small" href="{% url 'ratings:item_create' subject.slug %}">+ ADD ITEM</a>
-            <a class="button small" href="{% url 'ratings:category_create' subject.slug %}">+ CATEGORY</a>
+            <a class="button small" href="{% url 'ratings:item_create' subject.slug %}" aria-label="Add an item to {{ subject.name }}">+ ADD ITEM</a>
+            <a class="button small" href="{% url 'ratings:category_create' subject.slug %}" aria-label="Create a category for {{ subject.name }}">+ CATEGORY</a>
           </div>
         {% endif %}
       </article>
@@ -111,6 +124,10 @@
   {% endif %}
 
   <h2>Recent changes <span class="meta">// SYSLOG</span></h2>
+  <div class="section-tools">
+    <span class="meta" id="activity-status" role="status" aria-live="polite">Auto-refresh every 20 seconds.</span>
+    <button type="button" class="button small" id="activity-toggle">PAUSE UPDATES</button>
+  </div>
   <div id="activity-feed">
     {% include "ratings/_history.html" with events=recent_events %}
   </div>
@@ -136,21 +153,44 @@
     </a>
   </div>
 
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
     (function () {
       const feed = document.getElementById("activity-feed");
-      if (!feed) return;
+      const toggle = document.getElementById("activity-toggle");
+      const status = document.getElementById("activity-status");
+      if (!feed || !toggle || !status) return;
       const url = "{% url 'ratings:recent_activity_fragment' %}";
+      let paused = false;
+      let busy = false;
       async function refreshFeed() {
+        if (paused || busy || feed.contains(document.activeElement)) return;
+        busy = true;
         try {
           const response = await fetch(url, {
             headers: {"X-Requested-With": "fetch"}
           });
-          if (response.ok) feed.innerHTML = await response.text();
+          if (response.ok) {
+            const html = await response.text();
+            if (paused || feed.contains(document.activeElement)) return;
+            feed.innerHTML = html;
+          }
         } catch (error) {
           /* Keep the last known feed on transient errors. */
+        } finally {
+          busy = false;
         }
       }
+      function syncToggle() {
+        toggle.textContent = paused ? "RESUME UPDATES" : "PAUSE UPDATES";
+        status.textContent = paused
+          ? "Auto-refresh paused."
+          : "Auto-refresh every 20 seconds.";
+      }
+      toggle.addEventListener("click", function () {
+        paused = !paused;
+        syncToggle();
+        if (!paused) refreshFeed();
+      });
       window.setInterval(refreshFeed, 20000);
     })();
   </script>

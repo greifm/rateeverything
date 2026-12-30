@@ -3,6 +3,7 @@ from decimal import Decimal
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 from . import services
 from .models import (
@@ -102,11 +103,10 @@ class ItemSearchForm(forms.Form):
 
 class ItemSelectForm(forms.Form):
     name = forms.CharField(max_length=200, label='Name')
-    external_url = forms.URLField(widget=forms.HiddenInput)
-    external_id = forms.CharField(
-        max_length=255, required=False, widget=forms.HiddenInput
+    token = forms.CharField(
+        max_length=4000,
+        widget=forms.HiddenInput,
     )
-    image_url = forms.URLField(required=False, widget=forms.HiddenInput)
     query = forms.CharField(
         max_length=200, required=False, widget=forms.HiddenInput
     )
@@ -114,11 +114,28 @@ class ItemSelectForm(forms.Form):
         max_length=200, required=False, widget=forms.HiddenInput
     )
 
+    def __init__(self, *args, subject=None, **kwargs):
+        self.subject = subject
+        super().__init__(*args, **kwargs)
+
     def clean_name(self):
         name = self.cleaned_data['name'].strip()
         if not name:
             raise forms.ValidationError('Name is required.')
         return name
+
+    def clean_token(self):
+        if self.subject is None:
+            raise forms.ValidationError(
+                'Choose an item from the search results.'
+            )
+        try:
+            self.selected_result = services.verify_item_result(
+                self.cleaned_data['token'], self.subject
+            )
+        except DjangoValidationError as error:
+            raise forms.ValidationError(error.messages[0])
+        return self.cleaned_data['token']
 
 
 class CategoryForm(forms.ModelForm):
@@ -314,7 +331,10 @@ class RatingForm(forms.Form):
         if self.is_bound:
             selected_id = self.data.get(self.add_prefix('rating_system'))
             if selected_id:
-                selected = queryset.filter(pk=selected_id).first()
+                try:
+                    selected = queryset.filter(pk=selected_id).first()
+                except (TypeError, ValueError):
+                    selected = None
         else:
             selected = initial_system
             if selected is None:
@@ -332,6 +352,7 @@ class RatingForm(forms.Form):
             ):
                 choices.append((str(version.pk), f'Freeze to {version.label}'))
         self.fields['version'].choices = choices
+        self.fields['version'].widget.attrs['aria-describedby'] = 'version-help'
 
     def system_versions_map(self):
         systems = self.fields['rating_system'].queryset.prefetch_related('versions')

@@ -1,7 +1,7 @@
 {% extends "ratings/base.html" %}
 {% block title %}{% if item %}Edit {{ item.name }}{% else %}Add an item{% endif %} · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'ratings:subject_detail' subject.slug %}">{{ subject.name }}</a> / {% if item %}{{ item.name }}{% else %}New item{% endif %}</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:subject_detail' subject.slug %}">{{ subject.name }}</a> / {% if item %}{{ item.name }}{% else %}New item{% endif %}</nav>
   <h1>{% if item %}Edit item{% else %}Add an item{% endif %}</h1>
   <p class="meta">This item belongs to {{ subject.name }}. Its name must be unique for the subject. The external reference is stored privately and cannot be edited here.</p>
   {% if item and item.is_incomplete %}
