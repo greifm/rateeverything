@@ -64,10 +64,11 @@ Product requirements and build assumptions live in
   superuser restore through the Django admin.
 - Standard Django login/register/logout with no email integration, and a
   private profile country/state.
-- Dark mode is the default 80s terminal theme. A nav toggle switches to a light
-  cyberpunk theme (modern sans-serif, rounded neon cards) and remembers the
-  choice in localStorage. Light mode hides the ASCII banner, pixel logo,
-  scanlines, typewriter effect, and terminal decorations via CSS.
+- Dark mode is the default 80s terminal theme. A minimalist sun/moon icon in the
+  nav submits a POST toggle that stores the choice in a `rateeverything_theme`
+  cookie for a year. Light mode is a modern cyberpunk theme (sans-serif,
+  rounded neon cards) and hides the ASCII banner, pixel logo, scanlines,
+  typewriter effect, and terminal decorations via CSS.
 
 ## Getting started
 
