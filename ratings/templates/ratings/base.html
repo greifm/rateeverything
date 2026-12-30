@@ -6,6 +6,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}RateEverything{% endblock %}</title>
   <link rel="icon" href="{% static 'ratings/favicon.svg' %}" type="image/svg+xml">
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("rateeverything-theme") === "light") {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      } catch (error) {
+        /* Storage may be unavailable; default to dark mode. */
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="{% static 'ratings/style.css' %}">
 </head>
 <body>
@@ -32,6 +43,10 @@
         <a href="{% url 'lists:home' %}">LISTS</a>
         <a href="{% url 'ratings:rating_system_list' %}">SYSTEMS</a>
         <a href="{% url 'ratings:item_table' %}">ADVANCED</a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to light mode" aria-pressed="false">
+          <span class="to-light">☀ LIGHT</span>
+          <span class="to-dark">☾ DARK</span>
+        </button>
       </nav>
       <div class="status" aria-hidden="true"><span class="status-dot">●</span> SYS.READY</div>
       <nav class="nav nav-account" aria-label="Account">
@@ -69,5 +84,33 @@
       Non-commercial project, licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).
     </div>
   </footer>
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const toggle = document.getElementById("theme-toggle");
+      if (!toggle) return;
+      const storageKey = "rateeverything-theme";
+      function syncLabel() {
+        const isLight = root.getAttribute("data-theme") === "light";
+        toggle.setAttribute("aria-label", isLight ? "Switch to dark mode" : "Switch to light mode");
+        toggle.setAttribute("aria-pressed", isLight ? "true" : "false");
+      }
+      syncLabel();
+      toggle.addEventListener("click", function () {
+        const isLight = root.getAttribute("data-theme") === "light";
+        if (isLight) {
+          root.removeAttribute("data-theme");
+        } else {
+          root.setAttribute("data-theme", "light");
+        }
+        try {
+          localStorage.setItem(storageKey, isLight ? "dark" : "light");
+        } catch (error) {
+          /* Session-only toggle when storage is unavailable. */
+        }
+        syncLabel();
+      });
+    })();
+  </script>
 </body>
 </html>

@@ -35,6 +35,14 @@ class PublicViewTests(AppTestCase):
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
 
+    def test_theme_toggle_and_persistence_markup(self):
+        response = self.client.get(reverse('ratings:home'))
+        self.assertContains(response, 'id="theme-toggle"')
+        self.assertContains(response, 'class="to-light"')
+        self.assertContains(response, 'class="to-dark"')
+        self.assertContains(response, 'rateeverything-theme')
+        self.assertContains(response, 'data-theme')
+
     def test_external_reference_url_is_not_rendered(self):
         item = services.create_item(
             self.alice,
