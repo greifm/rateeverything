@@ -26,8 +26,9 @@ resolve the remaining ambiguities for the first release.
   identifying `NOMINATIM_USER_AGENT`, a 1-second throttle, and ODbL attribution.
 - Only the superuser creates subjects. Users add items by searching the
   subject's provider and selecting a result, optionally editing the name.
-- An item stores a hidden external reference URL and a provider id. Neither is
-  rendered on public pages. Results are not cached (Nominatim forbids it), and
+- An item stores an external reference URL and a provider id. The item page
+  shows the URL as a link labelled with the provider name; the provider id is
+  not rendered separately. Results are not cached (Nominatim forbids it), and
   the reference may be reused by multiple items.
 - Cafe searches with no results offer an incomplete-item fallback for signed-in
   users. The name is built from the searched cafe name and optional suburb,

@@ -16,7 +16,8 @@ Product requirements and build assumptions live in
 ## What is included
 
 - Movie and Cafe subjects, seeded by migration; items have unique names per
-  subject and a private external reference URL and provider id.
+  subject, an external source URL linked from the item page using the provider
+  name, and an internal provider id.
 - Declarative subject providers: movies are found through TMDB (requires a
   TMDB API key and attribution) and cafes through OpenStreetMap Nominatim
   (requires an identifying User-Agent and ODbL attribution). Each provider

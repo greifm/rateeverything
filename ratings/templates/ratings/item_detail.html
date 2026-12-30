@@ -15,6 +15,13 @@
       <p class="meta">
         Added by <a href="{% url 'ratings:user_public' item.created_by.username %}">{{ item.created_by.username }}</a>
         · <a href="{% url 'ratings:item_history' item.pk %}">History</a>
+        {% if item.external_url %}
+          {% with provider_name=provider_info.name|default:item.subject.external_database_name %}
+            {% if provider_name %}
+              · <a href="{{ item.external_url }}" target="_blank" rel="noopener noreferrer">{{ provider_name }}</a>
+            {% endif %}
+          {% endwith %}
+        {% endif %}
       </p>
       {% if can_edit_item or can_delete_item %}
         <div class="actions">

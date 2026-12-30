@@ -478,6 +478,7 @@ def set_primary(request, slug):
 
 def item_detail(request, pk):
     item = _active_item(pk)
+    provider_info = providers.provider_info(item.subject)
     if request.user.is_authenticated:
         category_queryset = services.accepted_categories_for(
             request.user, item.subject
@@ -579,6 +580,7 @@ def item_detail(request, pk):
                 item.created_by_id == request.user.pk or request.user.is_superuser
             ),
             'can_delete_item': services.user_can_delete(request.user),
+            'provider_info': provider_info,
             'show_item_image': providers.supports_images(item.subject),
         },
     )
