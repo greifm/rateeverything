@@ -319,6 +319,19 @@ def subject_detail(request, slug):
     item_rows = [
         {'item': item, 'summary': services.item_summary(item)} for item in items
     ]
+    return render(
+        request,
+        'ratings/subject_detail.html',
+        {
+            'subject': subject,
+            'item_rows': item_rows,
+            'provider_info': providers.provider_info(subject),
+        },
+    )
+
+
+def subject_categories(request, slug):
+    subject = _active_subject(slug)
     categories = list(
         Category.objects.filter(subject=subject, is_deleted=False).select_related(
             'created_by'
@@ -364,14 +377,12 @@ def subject_detail(request, slug):
         current_primary = services.get_primary_category(request.user, subject)
     return render(
         request,
-        'ratings/subject_detail.html',
+        'ratings/subject_categories.html',
         {
             'subject': subject,
-            'item_rows': item_rows,
             'category_rows': category_rows,
             'primary_form': primary_form,
             'current_primary': current_primary,
-            'provider_info': providers.provider_info(subject),
         },
     )
 
@@ -396,7 +407,7 @@ def set_primary(request, slug):
         messages.error(request, 'Choose an active category for this subject.')
     return redirect(
         _safe_next(
-            request, reverse('ratings:subject_detail', kwargs={'slug': slug})
+            request, reverse('ratings:subject_categories', kwargs={'slug': slug})
         )
     )
 
@@ -770,7 +781,7 @@ def category_create(request, slug):
         else:
             messages.success(request, 'Category created.')
             return redirect(
-                f"{reverse('ratings:subject_detail', kwargs={'slug': slug})}"
+                f"{reverse('ratings:subject_categories', kwargs={'slug': slug})}"
                 f"#category-{category.pk}"
             )
     return render(
@@ -799,7 +810,7 @@ def category_edit(request, pk):
         else:
             messages.success(request, 'Category updated.')
             return redirect(
-                f"{reverse('ratings:subject_detail', kwargs={'slug': category.subject.slug})}"
+                f"{reverse('ratings:subject_categories', kwargs={'slug': category.subject.slug})}"
                 f"#category-{category.pk}"
             )
     return render(
@@ -815,7 +826,7 @@ def category_delete(request, pk):
     category = _active_category(pk)
     services.soft_delete_category(request.user, category)
     messages.success(request, 'Category deleted.')
-    return redirect('ratings:subject_detail', slug=category.subject.slug)
+    return redirect('ratings:subject_categories', slug=category.subject.slug)
 
 
 @login_required
@@ -830,10 +841,10 @@ def category_copy(request, pk):
     else:
         messages.success(request, 'Category copied.')
         return redirect(
-            f"{reverse('ratings:subject_detail', kwargs={'slug': category.subject.slug})}"
+            f"{reverse('ratings:subject_categories', kwargs={'slug': category.subject.slug})}"
             f"#category-{copied.pk}"
         )
-    return redirect('ratings:subject_detail', slug=category.subject.slug)
+    return redirect('ratings:subject_categories', slug=category.subject.slug)
 
 
 @login_required
@@ -854,7 +865,7 @@ def category_toggle_accept(request, pk):
         _safe_next(
             request,
             reverse(
-                'ratings:subject_detail',
+                'ratings:subject_categories',
                 kwargs={'slug': category.subject.slug},
             ),
         )

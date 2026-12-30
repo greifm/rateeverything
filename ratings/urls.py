@@ -15,6 +15,11 @@ urlpatterns = [
     ),
     path('subjects/<slug:slug>/', views.subject_detail, name='subject_detail'),
     path(
+        'subjects/<slug:slug>/categories/',
+        views.subject_categories,
+        name='subject_categories',
+    ),
+    path(
         'subjects/<slug:slug>/items/new/',
         views.item_create,
         name='item_create',

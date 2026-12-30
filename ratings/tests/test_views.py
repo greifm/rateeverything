@@ -22,6 +22,8 @@ class PublicViewTests(AppTestCase):
             reverse('ratings:home'),
             reverse('ratings:subject_detail', args=['movie']),
             reverse('ratings:subject_detail', args=['cafe']),
+            reverse('ratings:subject_categories', args=['movie']),
+            reverse('ratings:subject_categories', args=['cafe']),
             reverse('ratings:item_detail', args=[self.jaws.pk]),
             reverse('ratings:item_history', args=[self.jaws.pk]),
             reverse('ratings:rating_system_list'),
@@ -373,13 +375,18 @@ class ContentViewTests(AppTestCase):
         super().setUp()
         self.client.force_login(self.alice)
 
-    def test_subject_page_orders_items_under_actions_and_above_categories(self):
+    def test_subject_page_orders_items_under_actions_and_links_categories(self):
         response = self.client.get(
             reverse('ratings:subject_detail', args=['movie'])
         )
         html = response.content.decode()
         self.assertLess(html.index('+ ADD ITEM'), html.index('<h2>Items</h2>'))
-        self.assertLess(html.index('<h2>Items</h2>'), html.index('Categories</h2>'))
+        self.assertContains(
+            response,
+            reverse('ratings:subject_categories', args=['movie']),
+        )
+        self.assertNotContains(response, 'id="categories"')
+        self.assertNotContains(response, 'Your overall category')
 
     def test_owner_can_create_and_edit_item(self):
         response = self.client.post(
@@ -430,10 +437,13 @@ class ContentViewTests(AppTestCase):
             {'name': 'Sound', 'weight': '3', 'description': 'Audio'},
         )
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(
-            Category.objects.filter(
-                name='Sound', created_by=self.alice, weight=3
-            ).exists()
+        created = Category.objects.get(
+            name='Sound', created_by=self.alice, weight=3
+        )
+        self.assertEqual(
+            response['Location'],
+            f"{reverse('ratings:subject_categories', args=['movie'])}"
+            f"#category-{created.pk}",
         )
         self.client.force_login(self.bob)
         response = self.client.post(
@@ -442,8 +452,13 @@ class ContentViewTests(AppTestCase):
         self.assertEqual(response.status_code, 302)
         copied = Category.objects.get(created_by=self.bob, name='Story')
         self.assertEqual(copied.copied_from_username, 'alice')
+        self.assertEqual(
+            response['Location'],
+            f"{reverse('ratings:subject_categories', args=['movie'])}"
+            f"#category-{copied.pk}",
+        )
         response = self.client.get(
-            reverse('ratings:subject_detail', args=['movie'])
+            reverse('ratings:subject_categories', args=['movie'])
         )
         self.assertContains(response, 'Reimplemented from alice')
 
@@ -622,20 +637,26 @@ class ContentViewTests(AppTestCase):
         self.assertFalse(rating.is_frozen)
 
     def test_primary_category_view_only_changes_current_user(self):
+        categories_url = reverse(
+            'ratings:subject_categories', args=['movie']
+        )
         response = self.client.post(
             reverse('ratings:set_primary', args=['movie']),
             {
                 'category': str(self.story.pk),
-                'next': self.jaws.get_absolute_url(),
+                'next': categories_url,
             },
         )
-        self.assertRedirects(response, self.jaws.get_absolute_url())
+        self.assertRedirects(response, categories_url)
         self.assertEqual(
             services.get_primary_category(self.alice, self.movie), self.story
         )
         self.assertIsNone(services.get_primary_category(self.bob, self.movie))
-        response = self.client.get(self.jaws.get_absolute_url())
-        self.assertContains(response, 'Current:')
+        response = self.client.get(categories_url)
+        self.assertContains(
+            response,
+            'Current primary category: <strong>Story</strong>',
+        )
 
     def test_item_delete_view_hides_item(self):
         response = self.client.post(
@@ -667,11 +688,30 @@ class ContentViewTests(AppTestCase):
 
 
 class CategoryAcceptanceViewTests(AppTestCase):
-    def test_subject_page_lists_my_categories_first(self):
+    def test_anonymous_categories_page_is_read_only(self):
+        response = self.client.get(
+            reverse('ratings:subject_categories', args=['movie'])
+        )
+        self.assertContains(response, 'Story')
+        self.assertContains(response, 'Log in')
+        self.assertContains(response, 'to add categories to your list')
+        self.assertNotContains(response, 'ADD TO MY CATEGORIES')
+        self.assertNotContains(response, 'REMOVE FROM MY CATEGORIES')
+        self.assertNotContains(response, 'SAVE PRIMARY')
+
+    def test_anonymous_item_page_links_to_categories(self):
+        response = self.client.get(self.jaws.get_absolute_url())
+        self.assertContains(response, 'ADD CATEGORIES')
+        self.assertContains(
+            response,
+            reverse('ratings:subject_categories', args=['movie']),
+        )
+
+    def test_categories_page_lists_my_categories_first(self):
         services.create_category(self.bob, self.movie, 'Zed', weight=1)
         self.client.force_login(self.bob)
         response = self.client.get(
-            reverse('ratings:subject_detail', args=['movie'])
+            reverse('ratings:subject_categories', args=['movie'])
         )
         names = [
             row['category'].name
@@ -706,7 +746,7 @@ class CategoryAcceptanceViewTests(AppTestCase):
             response, "haven't added any Movie categories to your list yet"
         )
         self.assertContains(
-            response, 'Choose categories on the Movie page'
+            response, 'Choose categories for Movie'
         )
         self.assertNotContains(response, 'Story')
         self.assertNotContains(response, 'Acting')
@@ -737,16 +777,35 @@ class CategoryAcceptanceViewTests(AppTestCase):
         response = self.client.get(self.jaws.get_absolute_url())
         self.assertNotContains(response, 'Story')
 
-    def test_item_primary_form_lists_only_accepted_categories(self):
+    def test_categories_page_primary_form_lists_only_accepted_categories(self):
         services.accept_category(self.bob, self.acting)
         self.client.force_login(self.bob)
-        response = self.client.get(self.jaws.get_absolute_url())
+        response = self.client.get(
+            reverse('ratings:subject_categories', args=['movie'])
+        )
         form = response.context['primary_form']
         self.assertIsNotNone(form)
         self.assertEqual(
             list(form.fields['category'].queryset.values_list('name', flat=True)),
             ['Acting'],
         )
+
+    def test_item_page_links_to_categories_and_keeps_primary_form(self):
+        services.accept_category(self.bob, self.acting)
+        self.client.force_login(self.bob)
+        response = self.client.get(self.jaws.get_absolute_url())
+        self.assertContains(
+            response,
+            reverse('ratings:subject_categories', args=['movie']),
+        )
+        self.assertContains(response, 'ADD CATEGORIES')
+        form = response.context['primary_form']
+        self.assertIsNotNone(form)
+        self.assertEqual(
+            list(form.fields['category'].queryset.values_list('name', flat=True)),
+            ['Acting'],
+        )
+        self.assertContains(response, 'SAVE PRIMARY')
 
     def test_item_page_hides_ratings_for_unaccepted_categories(self):
         services.create_rating(
@@ -924,9 +983,9 @@ class AdvancedTableViewTests(AppTestCase):
 
 
 class CategoryDetailViewTests(AppTestCase):
-    def test_subject_page_category_title_links_to_detail(self):
+    def test_categories_page_category_title_links_to_detail(self):
         response = self.client.get(
-            reverse('ratings:subject_detail', args=['movie'])
+            reverse('ratings:subject_categories', args=['movie'])
         )
         self.assertContains(
             response,
@@ -1346,7 +1405,7 @@ class ContentAdminDeleteViewTests(AppTestCase):
             response, reverse('ratings:item_delete', args=[self.jaws.pk])
         )
         response = self.client.get(
-            reverse('ratings:subject_detail', args=['movie'])
+            reverse('ratings:subject_categories', args=['movie'])
         )
         self.assertContains(
             response,

@@ -56,9 +56,9 @@
   <div class="two-col">
     <section>
       <h2 id="categories">Categories</h2>
-      {% if user.is_authenticated %}
-        <p class="meta"><a href="{% url 'ratings:subject_detail' item.subject.slug %}#categories">Choose which categories to show</a></p>
-      {% endif %}
+      <div class="actions">
+        <a class="button small" href="{% url 'ratings:subject_categories' item.subject.slug %}">+ ADD CATEGORIES</a>
+      </div>
       {% if category_rows %}
         <table class="table">
           <thead>
@@ -123,7 +123,7 @@
         {% if user.is_authenticated %}
           <p class="callout">
             You haven't added any {{ item.subject.name }} categories to your list yet.
-            <a href="{% url 'ratings:subject_detail' item.subject.slug %}#categories">Choose categories on the {{ item.subject.name }} page</a>.
+            <a href="{% url 'ratings:subject_categories' item.subject.slug %}">Choose categories for {{ item.subject.name }}</a>.
           </p>
         {% else %}
           <p class="meta">No categories have been created for {{ item.subject.name }} yet.</p>

@@ -1,15 +1,15 @@
 {% extends "ratings/base.html" %}
 {% block title %}{% if category %}Edit {{ category.name }}{% else %}New category{% endif %} · RateEverything{% endblock %}
 {% block content %}
-  <nav class="crumbs"><a href="{% url 'ratings:subject_detail' subject.slug %}">{{ subject.name }}</a> / {% if category %}{{ category.name }}{% else %}New category{% endif %}</nav>
+  <nav class="crumbs"><a href="{% url 'ratings:subject_detail' subject.slug %}">{{ subject.name }}</a> / <a href="{% url 'ratings:subject_categories' subject.slug %}">Categories</a> / {% if category %}{{ category.name }}{% else %}New category{% endif %}</nav>
   <h1>{% if category %}Edit category{% else %}New category{% endif %}</h1>
-  <p class="meta">Categories are shared by all users. Only the creator can change or remove one; anyone can copy it.</p>
+  <p class="meta">Categories are shared by all users. Only the creator can edit one, and only Content Admins can delete it; anyone can copy it.</p>
   <form method="post">
     {% csrf_token %}
     {% include "ratings/_form_fields.html" %}
     <div class="actions">
       <button class="button" type="submit">Save category</button>
-      <a class="button" href="{{ subject.get_absolute_url }}">Cancel</a>
+      <a class="button" href="{% url 'ratings:subject_categories' subject.slug %}">Cancel</a>
     </div>
   </form>
 {% endblock %}
