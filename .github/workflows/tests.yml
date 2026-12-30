@@ -1,0 +1,65 @@
+name: Django tests
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rateeverything
+          POSTGRES_USER: rateeverything
+          POSTGRES_PASSWORD: rateeverything-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rateeverything -d rateeverything"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
+      DEBUG: "True"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      DATABASE_URL: postgres://rateeverything:rateeverything-ci@127.0.0.1:5432/rateeverything
+      TMDB_API_KEY: ""
+      NOMINATIM_USER_AGENT: RateEverything CI (https://rateeverything.invalid)
+      PROVIDER_THROTTLE_SECONDS: "0"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Run Django checks
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+
+      - name: Run tests
+        run: python manage.py test --verbosity 2

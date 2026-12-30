@@ -288,6 +288,17 @@ Run the test suite:
 uv run python manage.py test ratings
 ```
 
+## Continuous integration
+
+[`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs on every pull
+request targeting `main` and can also be started manually. It starts a
+PostgreSQL 16 service, installs the Python 3.15 dependencies, runs Django system
+and migration checks, and runs the full test suite. It does not deploy or
+require provider credentials.
+
+To make the test result mandatory, enable branch protection for `main` and
+require the `Django tests / test` check before merging.
+
 ## Production deployment
 
 The `deploy/` directory contains a Docker Compose deployment:
