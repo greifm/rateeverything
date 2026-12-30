@@ -168,3 +168,10 @@ resolve the remaining ambiguities for the first release.
   sans-serif type, rounded cards, and a neon magenta/violet/teal cyberpunk
   palette; 80s ASCII, pixel, scanline, typewriter, and terminal decorations
   are hidden or disabled.
+- A local `seed_uat` management command prepares repeatable UAT data. It makes
+  at most one TMDB search and one Nominatim search per run (with bundled fallback
+  items and an `--offline` flag) and creates the `uat_alice`, `uat_bob`,
+  `uat_carol`, and `uat_superuser` accounts using `UAT_PASSWORD`
+  (default `UAT-Password-2026!`). UAT categories, systems, ratings, lists,
+  primary choices, one incomplete cafe, and one soft-deleted item are created;
+  existing records are reused on subsequent runs.

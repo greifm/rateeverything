@@ -158,6 +158,7 @@ uv run python manage.py test
 uv run python manage.py makemigrations
 uv run python manage.py migrate
 uv run python manage.py runserver
+uv run python manage.py seed_uat
 ```
 
 Run the test suite:
@@ -165,6 +166,27 @@ Run the test suite:
 ```bash
 uv run python manage.py test ratings
 ```
+
+## UAT seed harness
+
+Populate the local database with a UAT dataset:
+
+```bash
+uv run python manage.py seed_uat
+```
+
+- Makes at most **one TMDB search and one Nominatim search per run** and reuses
+  the returned results for the seeded movie and cafe items. If a provider is
+  unavailable, bundled sample items are used. Pass `--offline` to skip external
+  calls entirely.
+- Creates UAT accounts: `uat_alice` (member of `Content Admins`), `uat_bob`,
+  `uat_carol`, and `uat_superuser` (superuser). The password defaults to
+  `UAT-Password-2026!` and can be overridden with the `UAT_PASSWORD` environment
+  variable. Change or remove these accounts before exposing the site.
+- Seeds six shared categories, four rating systems with version history, 28
+  ratings, primary-category choices, three lists, an incomplete cafe
+  (`Runyeh Coffee, Heathridge`), and a soft-deleted item (`UAT Archived Film`)
+  for superuser-restore testing. Database records are reused on later runs.
 
 ## License and non-commercial use
 
