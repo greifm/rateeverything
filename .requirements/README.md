@@ -32,6 +32,7 @@ each subject aligns with one publicly accessible external database.
 | NFR-2 | **Data integrity.** Scores stay within 0..max at two-decimal precision; ranges have no gaps; maxima are immutable; versions and history are retained. |
 | NFR-3 | **Extensibility.** Adding a subject must not require redesigning rating, category, system, version, or history storage. |
 | NFR-4 | **Public read access.** Reading public content requires no account. |
+| NFR-5 | **Bounded listings.** Collection pages paginate after a configured maximum (default 20 entries); embedded previews and subject sections have explicit maxima; and the item-page add-to-list and list add-item pickers are capped or searchable with bounded results. Pager links preserve sort, filter, and search parameters. Rating-system versions contain at most 100 ranges. |
 
 ## Excluded from the first release
 

@@ -47,6 +47,15 @@ Product requirements and build assumptions live in
   activity: item creation/editing or an active rating being created/edited.
 - One current rating per user, item, and category with edit history, plus a
   per-user primary category and normalised weighted summaries.
+- Collection pages paginate after `LIST_PAGE_SIZE` entries (default 20), with
+  prev/next links that preserve sorting, filtering, and search parameters.
+  Embedded previews stop at `LIST_PREVIEW_LIMIT` (default 10), subject cards,
+  navigation, and top-by-subject sections stop at `SUBJECT_DISPLAY_LIMIT`
+  (default 20), and the item-page add-to-list picker stops at
+  `FORM_OPTION_LIMIT` (default 50). The list editor's add-item picker is
+  searchable and shows at most one page of matches; the primary category
+  selector lists the accepted categories on the current categories page plus
+  the current primary. A rating-system version is limited to 100 ranges.
 - Public user-created lists ("geeklists") that can collect items from any
   subject; owners add and remove items. The lists area also provides automatic
   top lists across all users, per subject, and for each user.
@@ -150,6 +159,10 @@ Product requirements and build assumptions live in
 | `PROVIDER_SEARCH_LIMIT` | Maximum results returned per search (default 8). |
 | `PROVIDER_TIMEOUT` | External provider request timeout in seconds (default 5). |
 | `PROVIDER_THROTTLE_SECONDS` | Minimum seconds between cafe searches (default 1). |
+| `LIST_PAGE_SIZE` | Entries per collection page before pagination (default 20). |
+| `LIST_PREVIEW_LIMIT` | Maximum rows shown in embedded previews (default 10). |
+| `SUBJECT_DISPLAY_LIMIT` | Maximum subjects in nav, home, summary, and top sections (default 20). |
+| `FORM_OPTION_LIMIT` | Maximum options in the item-page list picker (default 50). |
 
 `.env` is gitignored; `.env.example` documents the expected variables.
 

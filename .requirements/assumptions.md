@@ -141,6 +141,28 @@ resolve the remaining ambiguities for the first release.
   values sort last. The difference is the signed-in user's overall minus the
   cross-user average.
 
+## Listing limits and pagination
+
+- Collection pages paginate once they exceed `LIST_PAGE_SIZE` (default 20):
+  subject items, subject categories, item-page categories, the advanced item
+  table, item and user history, category-detail ratings/rating systems/events,
+  rating-system lists/versions/events, user lists, list-home collections, and
+  list entries. Pager links preserve any other query parameters.
+- Embedded previews stop at `LIST_PREVIEW_LIMIT` (default 10): item-page rating
+  entries and user overalls, and profile recent ratings/events. Home and
+  summary widgets keep their fixed 5/8/10/15-row limits.
+- Subject collections (navigation, home cards, summary rows, and top-by-subject
+  sections) stop at `SUBJECT_DISPLAY_LIMIT` (default 20). Home, summary, and
+  top pages state how many subjects are shown when truncated.
+- The item-page "Add to list" picker shows at most `FORM_OPTION_LIMIT` (default
+  50) lists and links to the lists area for the rest. The list editor's
+  add-item picker is searchable by item or subject and shows at most one page
+  of matches. The primary-category selector lists accepted categories on the
+  current subject-categories page plus the current primary, so page navigation
+  reaches every accepted category.
+- Rating-system versions are limited to a maximum of 100 ranges each;
+  the service and formset reject larger submissions.
+
 ## Location, history, and delivery
 
 - User country uses a country choice field; state is optional free text. Both
