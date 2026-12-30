@@ -112,7 +112,7 @@ class PublicViewTests(AppTestCase):
         self.assertContains(response, 'data-theme="light"')
         self.assertContains(response, 'Switch to dark mode')
 
-    def test_external_reference_url_is_not_rendered(self):
+    def test_external_reference_url_is_rendered_as_provider_link(self):
         item = services.create_item(
             self.alice,
             self.movie,
@@ -121,7 +121,17 @@ class PublicViewTests(AppTestCase):
         )
         response = self.client.get(item.get_absolute_url())
         self.assertContains(response, 'Secret Reference Film')
-        self.assertNotContains(response, 'secret.example.invalid')
+        self.assertContains(
+            response,
+            (
+                '<a href="https://secret.example.invalid/title/987" '
+                'target="_blank" rel="noopener noreferrer">TMDB</a>'
+            ),
+        )
+        html = response.content.decode()
+        self.assertLess(
+            html.index('History</a>'), html.index('secret.example.invalid')
+        )
 
     def test_inactive_user_history_is_not_public(self):
         self.bob.is_active = False
@@ -1591,7 +1601,13 @@ class ItemSearchViewTests(AppTestCase):
             'https://image.tmdb.org/t/p/w185/jaws.jpg',
         )
         detail = self.client.get(item.get_absolute_url())
-        self.assertNotContains(detail, 'themoviedb.org/movie/578')
+        self.assertContains(
+            detail,
+            (
+                '<a href="https://www.themoviedb.org/movie/578" '
+                'target="_blank" rel="noopener noreferrer">TMDB</a>'
+            ),
+        )
         self.assertContains(detail, 'class="item-poster"')
         self.assertContains(detail, 'https://image.tmdb.org/t/p/w185/jaws.jpg')
 
@@ -1659,6 +1675,7 @@ class ItemSearchViewTests(AppTestCase):
         self.assertContains(detail, 'INCOMPLETE')
         self.assertContains(detail, 'could not be matched')
         self.assertNotContains(detail, 'class="item-poster"')
+        self.assertNotContains(detail, '>OpenStreetMap Nominatim</a>')
         subject_page = self.client.get(
             reverse('ratings:subject_detail', args=['cafe'])
         )

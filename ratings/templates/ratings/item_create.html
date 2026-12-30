@@ -5,7 +5,8 @@
   <h1>Add an item to {{ subject.name }}</h1>
   <p class="meta">
     Search {{ provider_info.name|default:subject.external_database_name }} and pick an
-    item. The external link is stored privately and never shown to other users.
+    item. The external link is saved with the item and shown on its page as a
+    link to the provider.
   </p>
   {% if provider_info and provider_info.attribution %}
     <p class="attribution">{{ provider_info.attribution }}</p>

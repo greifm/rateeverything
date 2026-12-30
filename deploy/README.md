@@ -24,6 +24,8 @@ ports 80/443.
 - `Caddyfile.existing`: the site block to copy into an existing Caddyfile.
 - `existing-caddy.compose.yaml`: a Compose overlay fragment for an existing
   Caddy service.
+- `existing-cady.md`: worked example for a server already running a radioplay
+  Compose and Caddy stack.
 - `env.example`: production environment template.
 
 All container, network, and volume names are prefixed with `rateeverything` so
@@ -96,6 +98,9 @@ For an existing Caddyfile, copy just the site block from
 environment variable in the Caddy container. Do not also start the bundled
 Caddy profile, because both Caddy processes would try to own the domain and
 ports 80/443.
+
+For a step-by-step example matching a server that already runs the radioplay
+Compose/Caddy stack, see [existing-cady.md](existing-cady.md).
 
 If the existing Caddy is managed with plain `docker` commands rather than
 Compose, create/recreate it with the volume and network attached:
