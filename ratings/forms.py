@@ -6,6 +6,7 @@ from django.contrib.auth.forms import UserCreationForm
 
 from . import services
 from .models import (
+    MAX_BANDS_PER_VERSION,
     MAX_WEIGHT,
     MAX_SCALE_VALUE,
     Category,
@@ -183,7 +184,9 @@ class BandForm(forms.Form):
     )
 
 
-BandFormSet = forms.formset_factory(BandForm, extra=2, can_delete=True)
+BandFormSet = forms.formset_factory(
+    BandForm, extra=2, can_delete=True, max_num=MAX_BANDS_PER_VERSION
+)
 
 
 class RatingSystemForm(forms.Form):

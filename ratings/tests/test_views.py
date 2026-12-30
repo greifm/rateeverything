@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from lists import services as list_services
 from ratings import services
-from ratings.models import Category, Item, Rating, RatingSystem
+from ratings.models import Category, Item, Rating, RatingSystem, Subject
 
 from .base import AppTestCase
 
@@ -1424,3 +1424,255 @@ class ContentAdminDeleteViewTests(AppTestCase):
         self.assertEqual(response.status_code, 302)
         self.bob_item.refresh_from_db()
         self.assertTrue(self.bob_item.is_deleted)
+
+
+@override_settings(
+    LIST_PAGE_SIZE=2,
+    LIST_PREVIEW_LIMIT=2,
+    SUBJECT_DISPLAY_LIMIT=2,
+    FORM_OPTION_LIMIT=2,
+)
+class ListingLimitViewTests(AppTestCase):
+    def _create_item(self, name):
+        return services.create_item(
+            self.alice,
+            self.movie,
+            name,
+            f'https://example.com/{name.lower().replace(" ", "-")}',
+        )
+
+    def test_subject_items_paginate(self):
+        self._create_item('Extra A')
+        self._create_item('Extra B')
+        url = reverse('ratings:subject_detail', args=['movie'])
+        response = self.client.get(url)
+        self.assertEqual(len(response.context['item_rows']), 2)
+        self.assertEqual(response.context['page_obj'].number, 1)
+        self.assertContains(response, 'Page 1 of 2')
+        response = self.client.get(url, {'page': 2})
+        self.assertEqual(
+            [row['item'].name for row in response.context['item_rows']],
+            ['Jaws 1993'],
+        )
+        self.assertContains(response, 'Page 2 of 2')
+
+    def test_categories_page_paginates_and_scopes_primary_form_to_page(self):
+        services.create_category(self.bob, self.movie, 'Zed', weight=1)
+        services.accept_category(self.bob, self.story)
+        self.client.force_login(self.bob)
+        url = reverse('ratings:subject_categories', args=['movie'])
+        response = self.client.get(url)
+        self.assertEqual(
+            [row['category'].name for row in response.context['category_rows']],
+            ['Zed', 'Acting'],
+        )
+        self.assertTrue(response.context['primary_form_limited'])
+        self.assertEqual(
+            list(
+                response.context['primary_form']
+                .fields['category']
+                .queryset.values_list('name', flat=True)
+            ),
+            ['Zed'],
+        )
+        self.assertContains(response, 'Page 1 of 2')
+        response = self.client.get(url, {'page': 2})
+        self.assertEqual(
+            [row['category'].name for row in response.context['category_rows']],
+            ['Story'],
+        )
+        self.assertContains(response, 'Page 2 of 2')
+        self.assertEqual(
+            list(
+                response.context['primary_form']
+                .fields['category']
+                .queryset.values_list('name', flat=True)
+            ),
+            ['Story'],
+        )
+
+    def test_item_table_paginates_and_preserves_sort_query(self):
+        self._create_item('Extra A')
+        self._create_item('Extra B')
+        url = reverse('ratings:item_table')
+        response = self.client.get(url, {'sort': 'item', 'dir': 'asc'})
+        self.assertEqual(len(response.context['rows']), 2)
+        self.assertContains(response, '?sort=item&amp;dir=asc&amp;page=2')
+        response = self.client.get(
+            url, {'sort': 'item', 'dir': 'asc', 'page': 2}
+        )
+        self.assertEqual(
+            [row['item'].name for row in response.context['rows']],
+            ['Jaws 1993'],
+        )
+
+    def test_item_page_paginates_categories_and_caps_previews(self):
+        services.create_category(self.alice, self.movie, 'Zed', weight=1)
+        for user in (self.alice, self.bob, self.admin):
+            services.create_rating(
+                user,
+                self.jaws,
+                self.story,
+                self.range_system,
+                Decimal('70'),
+            )
+        for index in range(3):
+            list_services.create_list(self.alice, f'List {index}')
+        self.client.force_login(self.alice)
+        url = self.jaws.get_absolute_url()
+        response = self.client.get(url)
+        self.assertEqual(len(response.context['category_rows']), 2)
+        self.assertEqual(response.context['page_obj'].paginator.count, 3)
+        self.assertEqual(len(response.context['rating_rows']), 2)
+        self.assertEqual(response.context['rating_row_count'], 3)
+        self.assertEqual(len(response.context['user_overall_rows']), 2)
+        self.assertEqual(response.context['user_overall_count'], 3)
+        self.assertEqual(len(response.context['user_lists']), 2)
+        self.assertEqual(response.context['user_lists_total'], 3)
+        self.assertContains(response, 'Showing the latest 2 of 3 rating entries')
+        self.assertContains(response, 'Showing the top 2 of 3 users')
+        self.assertContains(response, 'Showing 2 of 3 lists')
+        response = self.client.get(url, {'page': 2})
+        self.assertEqual(len(response.context['category_rows']), 1)
+
+    def test_category_detail_paginates_ratings_systems_and_events(self):
+        for user in (self.alice, self.bob, self.admin):
+            services.create_rating(
+                user,
+                self.jaws,
+                self.story,
+                self.range_system,
+                Decimal('70'),
+            )
+        bob_system = services.create_rating_system(
+            self.bob, 'Bob Scale', 10, 'description', 'Ten', []
+        )
+        admin_system = services.create_rating_system(
+            self.admin, 'Admin Scale', 5, 'description', 'Five', []
+        )
+        third = services.create_category(
+            self.alice, self.movie, 'Craft', weight=1
+        )
+        services.create_rating(
+            self.alice, self.jaws, self.acting, bob_system, Decimal('8')
+        )
+        services.create_rating(
+            self.alice, self.jaws, third, admin_system, Decimal('4')
+        )
+        self.client.force_login(self.alice)
+        url = reverse('ratings:category_detail', args=[self.story.pk])
+        response = self.client.get(url)
+        self.assertEqual(len(response.context['ratings']), 2)
+        self.assertEqual(response.context['stats']['ratings'], 3)
+        self.assertEqual(len(response.context['user_rating_systems']), 2)
+        self.assertEqual(len(response.context['events']), 2)
+        self.assertContains(response, 'Page 1 of 2')
+        response = self.client.get(
+            url,
+            {'page': 2, 'systems_page': 2, 'events_page': 2},
+        )
+        self.assertEqual(len(response.context['ratings']), 1)
+        self.assertEqual(len(response.context['user_rating_systems']), 1)
+        self.assertEqual(len(response.context['events']), 2)
+
+    def test_rating_system_list_and_detail_paginate(self):
+        services.create_rating_system(
+            self.bob, 'Bob Scale', 10, 'description', 'Ten', []
+        )
+        services.create_rating_system(
+            self.admin, 'Admin Scale', 5, 'description', 'Five', []
+        )
+        list_url = reverse('ratings:rating_system_list')
+        response = self.client.get(list_url)
+        self.assertEqual(len(response.context['rows']), 2)
+        self.assertContains(response, 'Page 1 of 2')
+        response = self.client.get(list_url, {'page': 2})
+        self.assertEqual(len(response.context['rows']), 1)
+        bands = [
+            {'lower': Decimal('0'), 'upper': Decimal('50'), 'description': 'Weak 1'},
+            {'lower': Decimal('50'), 'upper': Decimal('100'), 'description': 'Strong 1'},
+        ]
+        services.update_rating_system(
+            self.alice,
+            self.range_system,
+            self.range_system.name,
+            'ranges',
+            '',
+            bands,
+        )
+        bands = [
+            {'lower': Decimal('0'), 'upper': Decimal('50'), 'description': 'Weak 2'},
+            {'lower': Decimal('50'), 'upper': Decimal('100'), 'description': 'Strong 2'},
+        ]
+        services.update_rating_system(
+            self.alice,
+            self.range_system,
+            self.range_system.name,
+            'ranges',
+            '',
+            bands,
+        )
+        detail_url = self.range_system.get_absolute_url()
+        response = self.client.get(detail_url)
+        self.assertEqual(len(response.context['versions']), 2)
+        self.assertContains(response, 'Page 1 of 2')
+        response = self.client.get(
+            detail_url, {'page': 2, 'events_page': 2}
+        )
+        self.assertEqual(len(response.context['versions']), 1)
+        self.assertEqual(len(response.context['events']), 1)
+
+    def test_item_and_user_history_paginate(self):
+        for user in (self.alice, self.bob, self.admin):
+            services.create_rating(
+                user,
+                self.jaws,
+                self.story,
+                self.range_system,
+                Decimal('70'),
+            )
+        item_url = reverse('ratings:item_history', args=[self.jaws.pk])
+        response = self.client.get(item_url)
+        self.assertEqual(len(response.context['events']), 2)
+        self.assertContains(response, 'Page 1 of 2')
+        response = self.client.get(item_url, {'page': 2})
+        self.assertEqual(len(response.context['events']), 2)
+        user_url = reverse('ratings:user_history', args=['alice'])
+        response = self.client.get(user_url)
+        self.assertGreater(
+            response.context['page_obj'].paginator.num_pages, 1
+        )
+        response = self.client.get(user_url, {'page': 2})
+        self.assertEqual(response.context['page_obj'].number, 2)
+
+    def test_user_public_lists_paginate(self):
+        for index in range(3):
+            list_services.create_list(self.alice, f'List {index}')
+        url = reverse('ratings:user_public', args=['alice'])
+        response = self.client.get(url)
+        self.assertEqual(len(response.context['user_lists']), 2)
+        self.assertContains(response, 'Page 1 of 2')
+        response = self.client.get(url, {'lists_page': 2})
+        self.assertEqual(len(response.context['user_lists']), 1)
+        self.assertContains(response, 'Page 2 of 2')
+
+    def test_subject_lists_are_capped(self):
+        Subject.objects.create(
+            name='Book',
+            slug='book',
+            external_database_name='Books',
+        )
+        response = self.client.get(reverse('ratings:home'))
+        self.assertEqual(len(response.context['subjects']), 2)
+        self.assertEqual(response.context['subject_count'], 3)
+        self.assertEqual(len(response.context['nav_subjects']), 2)
+        self.assertContains(response, 'Showing the first 2 of 3 subjects.')
+        response = self.client.get(reverse('ratings:summary'))
+        self.assertEqual(len(response.context['subject_summaries']), 2)
+        self.assertEqual(response.context['subject_count'], 3)
+        response = self.client.get(reverse('lists:home'))
+        self.assertEqual(len(response.context['subject_lists']), 2)
+        self.assertEqual(response.context['subject_count'], 3)
+        response = self.client.get(reverse('lists:top'))
+        self.assertEqual(len(response.context['subject_lists']), 2)
+        self.assertEqual(response.context['subject_count'], 3)

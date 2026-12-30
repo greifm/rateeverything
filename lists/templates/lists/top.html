@@ -13,6 +13,9 @@
     <h3>{{ subject_list.subject.name }}</h3>
     {% include "lists/_top_table.html" with rows=subject_list.items %}
   {% endfor %}
+  {% if subject_count > subject_lists|length %}
+    <p class="meta">Showing the first {{ subject_lists|length }} of {{ subject_count }} subjects.</p>
+  {% endif %}
 
   <h2>Top lists by user</h2>
   {% if top_users %}

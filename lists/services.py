@@ -234,7 +234,7 @@ def user_top_items(user, subject=None, limit=10):
     return rows[:limit] if limit else rows
 
 
-def user_top_lists_by_subject(user, limit=5):
+def user_top_lists_by_subject(user, limit=5, max_subjects=None):
     subjects = (
         Subject.objects.filter(
             is_deleted=False,
@@ -247,6 +247,8 @@ def user_top_lists_by_subject(user, limit=5):
         .distinct()
         .order_by('name')
     )
+    if max_subjects is not None:
+        subjects = subjects[:max_subjects]
     rows = []
     for subject in subjects:
         items = user_top_items(user, subject=subject, limit=limit)

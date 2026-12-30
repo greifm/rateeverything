@@ -11,6 +11,7 @@ from django_countries.fields import CountryField
 
 MAX_WEIGHT = 1_000_000_000
 MAX_SCALE_VALUE = 9_223_372_036_854_775_807
+MAX_BANDS_PER_VERSION = 100
 
 
 class SoftDeleteModel(models.Model):

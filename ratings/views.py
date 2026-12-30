@@ -1,7 +1,9 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -148,13 +150,18 @@ def _band_rows_from_formset(formset):
     return bands
 
 
+def _paginate(request, items, page_param='page', per_page=None):
+    per_page = per_page or settings.LIST_PAGE_SIZE
+    return Paginator(items, per_page).get_page(request.GET.get(page_param))
+
+
 # ---------------------------------------------------------------------------
 # Home and subjects
 # ---------------------------------------------------------------------------
 
 
 def home(request):
-    subjects = (
+    subjects_queryset = (
         Subject.objects.filter(is_deleted=False)
         .annotate(
             item_count=Count(
@@ -166,6 +173,8 @@ def home(request):
         )
         .order_by('name')
     )
+    subject_count = subjects_queryset.count()
+    subjects = list(subjects_queryset[: settings.SUBJECT_DISPLAY_LIMIT])
     recent_items = services.items_by_recent_interaction(
         Item.objects.filter(is_deleted=False, subject__is_deleted=False)
         .select_related('subject')
@@ -191,7 +200,7 @@ def home(request):
                 subject=subject, limit=5
             ),
         }
-        for subject in Subject.objects.filter(is_deleted=False).order_by('name')
+        for subject in subjects
     ]
     stats = services.site_stats()
     return render(
@@ -207,6 +216,7 @@ def home(request):
             'hot_items': hot_items,
             'top_by_subject': top_by_subject,
             'stats': stats,
+            'subject_count': subject_count,
         },
     )
 
@@ -240,7 +250,9 @@ def summary(request):
 
     stats = services.site_stats()
     subject_summaries = []
-    for subject in Subject.objects.filter(is_deleted=False).order_by('name'):
+    subject_queryset = Subject.objects.filter(is_deleted=False).order_by('name')
+    subject_count = subject_queryset.count()
+    for subject in subject_queryset[: settings.SUBJECT_DISPLAY_LIMIT]:
         subject_summaries.append(
             {
                 'subject': subject,
@@ -305,6 +317,7 @@ def summary(request):
             'total_list_entries': total_list_entries,
             'latest_lists': latest_lists,
             'top_users': top_users,
+            'subject_count': subject_count,
         },
     )
 
@@ -316,8 +329,10 @@ def subject_detail(request, slug):
             'created_by'
         )
     )
+    items_page = _paginate(request, items)
     item_rows = [
-        {'item': item, 'summary': services.item_summary(item)} for item in items
+        {'item': item, 'summary': services.item_summary(item)}
+        for item in items_page.object_list
     ]
     return render(
         request,
@@ -325,6 +340,7 @@ def subject_detail(request, slug):
         {
             'subject': subject,
             'item_rows': item_rows,
+            'page_obj': items_page,
             'provider_info': providers.provider_info(subject),
         },
     )
@@ -362,26 +378,49 @@ def subject_categories(request, slug):
         }
         for category in categories
     ]
+    page_obj = _paginate(request, category_rows)
     primary_form = None
+    primary_form_limited = False
     current_primary = None
     if request.user.is_authenticated:
         accepted_categories = services.accepted_categories_for(
             request.user, subject
         )
-        if accepted_categories.exists():
+        current_primary = services.get_primary_category(request.user, subject)
+        page_accepted_ids = [
+            row['category'].pk
+            for row in page_obj.object_list
+            if row['is_accepted']
+        ]
+        primary_categories = accepted_categories.filter(
+            pk__in=page_accepted_ids
+        )
+        if current_primary is not None:
+            primary_categories = accepted_categories.filter(
+                Q(pk__in=page_accepted_ids) | Q(pk=current_primary.pk)
+            )
+        if primary_categories.exists():
             primary_form = forms.PrimaryCategoryForm(
                 subject=subject,
                 user=request.user,
-                categories=accepted_categories,
+                categories=primary_categories,
             )
-        current_primary = services.get_primary_category(request.user, subject)
+            primary_form_limited = (
+                primary_categories.count() < accepted_categories.count()
+            )
+        has_accepted_categories = accepted_categories.exists()
+    else:
+        has_accepted_categories = False
     return render(
         request,
         'ratings/subject_categories.html',
         {
             'subject': subject,
-            'category_rows': category_rows,
+            'category_rows': page_obj.object_list,
+            'page_obj': page_obj,
             'primary_form': primary_form,
+            'primary_form_limited': primary_form_limited,
+            'has_accepted_categories': has_accepted_categories,
             'current_primary': current_primary,
         },
     )
@@ -467,6 +506,7 @@ def item_detail(request, pk):
                 'can_delete_category': services.user_can_delete(request.user),
             }
         )
+    category_page = _paginate(request, category_rows)
 
     rating_rows = [
         {
@@ -477,32 +517,43 @@ def item_detail(request, pk):
         for rating in ratings
         if rating.category_id in displayed_category_ids
     ]
+    rating_row_count = len(rating_rows)
+    rating_rows = rating_rows[: settings.LIST_PREVIEW_LIMIT]
     user_overall_rows = [
         {'user': user, 'overall': overall}
         for user, overall in summary['user_overalls'].items()
     ]
     user_overall_rows.sort(key=lambda row: row['overall'], reverse=True)
+    user_overall_count = len(user_overall_rows)
+    user_overall_rows = user_overall_rows[: settings.LIST_PREVIEW_LIMIT]
 
     user_lists = []
+    user_lists_total = 0
     if request.user.is_authenticated:
         from lists.models import UserList
 
-        user_lists = list(
+        user_lists_queryset = (
             UserList.objects.filter(
                 owner=request.user, is_deleted=False
             ).order_by('name')
         )
+        user_lists_total = user_lists_queryset.count()
+        user_lists = list(user_lists_queryset[: settings.FORM_OPTION_LIMIT])
 
     return render(
         request,
         'ratings/item_detail.html',
         {
             'item': item,
-            'category_rows': category_rows,
+            'category_rows': category_page.object_list,
+            'page_obj': category_page,
             'rating_rows': rating_rows,
+            'rating_row_count': rating_row_count,
             'summary': summary,
             'user_overall_rows': user_overall_rows,
+            'user_overall_count': user_overall_count,
             'user_lists': user_lists,
+            'user_lists_total': user_lists_total,
             'can_edit_item': request.user.is_authenticated
             and (
                 item.created_by_id == request.user.pk or request.user.is_superuser
@@ -582,6 +633,7 @@ def item_table(request):
     without_value = [row for row in rows if sort_value(row) is None]
     with_value.sort(key=sort_value, reverse=(direction == 'desc'))
     rows = with_value + without_value
+    page_obj = _paginate(request, rows)
 
     sort_links = {}
     for key in sort_options:
@@ -594,7 +646,8 @@ def item_table(request):
         request,
         'ratings/item_table.html',
         {
-            'rows': rows,
+            'rows': page_obj.object_list,
+            'page_obj': page_obj,
             'subjects': subjects,
             'subject_filter': subject_filter,
             'sort': sort,
@@ -607,10 +660,11 @@ def item_table(request):
 def item_history(request, pk):
     item = _active_item(pk)
     events = services.public_item_events(item)
+    page_obj = _paginate(request, events)
     return render(
         request,
         'ratings/item_history.html',
-        {'item': item, 'events': events},
+        {'item': item, 'events': page_obj.object_list, 'page_obj': page_obj},
     )
 
 
@@ -889,7 +943,9 @@ def category_detail(request, pk):
             else None
         ),
     }
+    ratings_page = _paginate(request, ratings)
     events = services.public_category_events(category)
+    events_page = _paginate(request, events, page_param='events_page')
     is_accepted = False
     is_primary = False
     user_rating_systems = []
@@ -929,6 +985,9 @@ def category_detail(request, pk):
             }
             for system in systems
         ]
+    systems_page = _paginate(
+        request, user_rating_systems, page_param='systems_page'
+    )
     can_edit = request.user.is_authenticated and (
         category.created_by_id == request.user.pk or request.user.is_superuser
     )
@@ -937,12 +996,15 @@ def category_detail(request, pk):
         'ratings/category_detail.html',
         {
             'category': category,
-            'ratings': ratings,
+            'ratings': ratings_page.object_list,
+            'page_obj': ratings_page,
             'stats': stats,
-            'events': events,
+            'events': events_page.object_list,
+            'events_page_obj': events_page,
             'is_accepted': is_accepted,
             'is_primary': is_primary,
-            'user_rating_systems': user_rating_systems,
+            'user_rating_systems': systems_page.object_list,
+            'systems_page_obj': systems_page,
             'can_edit': can_edit,
             'can_delete': services.user_can_delete(request.user),
         },
@@ -971,10 +1033,11 @@ def rating_system_list(request):
         }
         for system in systems
     ]
+    page_obj = _paginate(request, rows)
     return render(
         request,
         'ratings/rating_system_list.html',
-        {'rows': rows},
+        {'rows': page_obj.object_list, 'page_obj': page_obj},
     )
 
 
@@ -985,14 +1048,18 @@ def rating_system_detail(request, pk):
         .prefetch_related('bands')
         .order_by('-major', '-minor')
     )
+    versions_page = _paginate(request, versions)
     events = services.public_system_events(system)
+    events_page = _paginate(request, events, page_param='events_page')
     return render(
         request,
         'ratings/rating_system_detail.html',
         {
             'system': system,
-            'versions': versions,
-            'events': events,
+            'versions': versions_page.object_list,
+            'page_obj': versions_page,
+            'events': events_page.object_list,
+            'events_page_obj': events_page,
             'can_edit': request.user.is_authenticated
             and (
                 system.owner_id == request.user.pk or request.user.is_superuser
@@ -1288,9 +1355,9 @@ def user_public(request, username):
         active_ratings.select_related(
             'item', 'item__subject', 'category', 'rating_system'
         )
-        .order_by('-updated_at')[:10]
+        .order_by('-updated_at')[: settings.LIST_PREVIEW_LIMIT]
     )
-    user_lists = list(
+    user_lists_queryset = (
         UserList.objects.filter(owner=user, is_deleted=False)
         .annotate(
             active_item_count=Count(
@@ -1304,6 +1371,9 @@ def user_public(request, username):
         )
         .order_by('-updated_at', 'pk')
     )
+    user_lists_page = _paginate(
+        request, list(user_lists_queryset), page_param='lists_page'
+    )
     return render(
         request,
         'ratings/user_public.html',
@@ -1311,11 +1381,16 @@ def user_public(request, username):
             'profile_user': user,
             'ratings': ratings,
             'stats': stats,
-            'user_lists': user_lists,
+            'user_lists': user_lists_page.object_list,
+            'lists_page_obj': user_lists_page,
             'top_lists': list_services.user_top_lists_by_subject(
-                user, limit=5
+                user,
+                limit=5,
+                max_subjects=settings.SUBJECT_DISPLAY_LIMIT,
             ),
-            'recent_events': services.public_user_events(user)[:10],
+            'recent_events': services.public_user_events(user)[
+                : settings.LIST_PREVIEW_LIMIT
+            ],
         },
     )
 
@@ -1323,10 +1398,15 @@ def user_public(request, username):
 def user_history(request, username):
     user = get_object_or_404(User, username=username)
     events = services.public_user_events(user)
+    page_obj = _paginate(request, events)
     return render(
         request,
         'ratings/user_history.html',
-        {'profile_user': user, 'events': events},
+        {
+            'profile_user': user,
+            'events': page_obj.object_list,
+            'page_obj': page_obj,
+        },
     )
 
 

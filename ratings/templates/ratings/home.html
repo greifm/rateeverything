@@ -93,6 +93,9 @@
       <p>No subjects are available yet.</p>
     {% endfor %}
   </div>
+  {% if subject_count > subjects|length %}
+    <p class="meta">Showing the first {{ subjects|length }} of {{ subject_count }} subjects.</p>
+  {% endif %}
 
   {% if recent_items %}
     <h2>Recently active</h2>

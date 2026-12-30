@@ -41,6 +41,13 @@ PROVIDER_SEARCH_LIMIT = env.int('PROVIDER_SEARCH_LIMIT', default=8)
 PROVIDER_TIMEOUT = env.int('PROVIDER_TIMEOUT', default=5)
 PROVIDER_THROTTLE_SECONDS = env.int('PROVIDER_THROTTLE_SECONDS', default=1)
 
+# Listing limits. Collection pages paginate once they exceed LIST_PAGE_SIZE;
+# embedded previews and subject pickers stop at their respective limits.
+LIST_PAGE_SIZE = env.int('LIST_PAGE_SIZE', default=20)
+LIST_PREVIEW_LIMIT = env.int('LIST_PREVIEW_LIMIT', default=10)
+SUBJECT_DISPLAY_LIMIT = env.int('SUBJECT_DISPLAY_LIMIT', default=20)
+FORM_OPTION_LIMIT = env.int('FORM_OPTION_LIMIT', default=50)
+
 
 # Application definition
 

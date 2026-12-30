@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.test import override_settings
 from django.urls import reverse
 
 from ratings import services as rating_services
@@ -147,3 +148,70 @@ class ListsViewTests(AppTestCase):
         response = self.client.get(reverse('lists:home'))
         self.assertContains(response, 'Top lists across all users')
         self.assertContains(response, 'Jaws 1993')
+
+
+@override_settings(
+    LIST_PAGE_SIZE=2,
+    LIST_PREVIEW_LIMIT=2,
+    SUBJECT_DISPLAY_LIMIT=2,
+    FORM_OPTION_LIMIT=2,
+)
+class ListPaginationViewTests(AppTestCase):
+    def test_list_home_paginates_my_and_public_lists(self):
+        for index in range(3):
+            services.create_list(self.alice, f'List {index}')
+        self.client.force_login(self.alice)
+        url = reverse('lists:home')
+        response = self.client.get(url)
+        self.assertEqual(len(response.context['my_lists']), 2)
+        self.assertEqual(len(response.context['public_lists']), 2)
+        response = self.client.get(
+            url, {'my_lists_page': 2, 'public_lists_page': 2}
+        )
+        self.assertEqual(len(response.context['my_lists']), 1)
+        self.assertEqual(len(response.context['public_lists']), 1)
+        self.assertContains(response, 'Page 2 of 2')
+
+    def test_list_detail_paginates_entries(self):
+        user_list = services.create_list(self.alice, 'Favourites')
+        extra_a = rating_services.create_item(
+            self.alice, self.movie, 'Extra A', 'https://example.com/a'
+        )
+        extra_b = rating_services.create_item(
+            self.alice, self.movie, 'Extra B', 'https://example.com/b'
+        )
+        for item in (self.jaws, extra_a, extra_b):
+            services.add_item(self.alice, user_list, item)
+        url = user_list.get_absolute_url()
+        response = self.client.get(url)
+        self.assertEqual(len(response.context['rows']), 2)
+        self.assertContains(response, 'Page 1 of 2')
+        response = self.client.get(url, {'page': 2})
+        self.assertEqual(len(response.context['rows']), 1)
+        self.assertEqual(response.context['page_obj'].number, 2)
+
+    def test_list_item_picker_is_bounded_and_searchable(self):
+        user_list = services.create_list(self.alice, 'Favourites')
+        for name in ('Match A', 'Match B', 'Other'):
+            rating_services.create_item(
+                self.alice,
+                self.movie,
+                name,
+                f'https://example.com/{name.lower().replace(" ", "-")}',
+            )
+        self.client.force_login(self.alice)
+        url = user_list.get_absolute_url()
+        response = self.client.get(url)
+        self.assertEqual(response.context['available_item_count'], 4)
+        self.assertEqual(len(response.context['available_items']), 2)
+        self.assertContains(
+            response,
+            'Showing the first 2 of 4 matching available items',
+        )
+        response = self.client.get(url, {'add_q': 'Match A'})
+        self.assertEqual(response.context['available_item_count'], 1)
+        self.assertEqual(
+            [item.name for item in response.context['available_items']],
+            ['Match A'],
+        )
+        self.assertEqual(response.context['add_query'], 'Match A')

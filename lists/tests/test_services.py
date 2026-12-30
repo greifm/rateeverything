@@ -170,6 +170,8 @@ class TopListServiceTests(AppTestCase):
         rows = services.user_top_lists_by_subject(self.alice)
         self.assertEqual([row['subject'].slug for row in rows], ['cafe', 'movie'])
         self.assertEqual([row['items'][0]['item'].name for row in rows], ['Good Cafe', 'Great Film'])
+        rows = services.user_top_lists_by_subject(self.alice, max_subjects=1)
+        self.assertEqual([row['subject'].slug for row in rows], ['cafe'])
 
     def test_users_with_ratings(self):
         users = list(services.users_with_ratings())

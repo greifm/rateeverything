@@ -28,6 +28,9 @@
         {% endfor %}
       </tbody>
     </table>
+    {% if subject_count > subject_summaries|length %}
+      <p class="meta">Showing the first {{ subject_summaries|length }} of {{ subject_count }} subjects.</p>
+    {% endif %}
     <h3>Recently active items</h3>
     {% if recent_items %}
       <ul class="item-list">

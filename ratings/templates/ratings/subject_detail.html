@@ -55,4 +55,5 @@
       {% if user.is_authenticated %}<a href="{% url 'ratings:item_create' subject.slug %}">Add the first item</a>.{% endif %}
     </p>
   {% endif %}
+  {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' %}
 {% endblock %}

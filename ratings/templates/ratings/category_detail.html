@@ -27,7 +27,7 @@
     {% if user.is_authenticated %}
       <form method="post" action="{% url 'ratings:category_toggle_accept' category.pk %}">
         {% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.path }}">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <button class="button small" type="submit">
           {% if is_accepted %}REMOVE FROM MY CATEGORIES{% else %}ADD TO MY CATEGORIES{% endif %}
         </button>
@@ -92,6 +92,7 @@
         {% endfor %}
       </tbody>
     </table>
+    {% include "ratings/_pagination.html" with page_obj=systems_page_obj page_param='systems_page' %}
   {% else %}
     <p class="meta">You haven't rated anything in {{ category.subject.name }} yet.</p>
   {% endif %}
@@ -132,6 +133,7 @@
         {% endfor %}
       </tbody>
     </table>
+    {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' %}
   {% else %}
     <p class="meta">No ratings in this category yet.</p>
   {% endif %}
@@ -139,4 +141,5 @@
   <h2>History</h2>
   <p class="meta">All public changes under this category.</p>
   {% include "ratings/_history.html" with events=events %}
+  {% include "ratings/_pagination.html" with page_obj=events_page_obj page_param='events_page' %}
 {% endblock %}

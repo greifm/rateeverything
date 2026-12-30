@@ -61,8 +61,10 @@
   {% empty %}
     <p class="meta">No versions yet.</p>
   {% endfor %}
+  {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' %}
 
   <h2>Public history</h2>
   {% include "ratings/_history.html" with events=events %}
+  {% include "ratings/_pagination.html" with page_obj=events_page_obj page_param='events_page' %}
   <p><a class="button" href="{% url 'ratings:rating_system_list' %}">Back to rating systems</a></p>
 {% endblock %}

@@ -42,5 +42,6 @@
       {% endfor %}
     </tbody>
   </table>
+  {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' %}
   <p class="meta">My rating is your overall normalised score for the item; Average is the cross-user mean; Difference = my rating − average. Rows with no value sort last.</p>
 {% endblock %}

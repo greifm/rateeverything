@@ -65,6 +65,7 @@
   {% else %}
     <p class="meta">No lists yet.</p>
   {% endif %}
+  {% include "ratings/_pagination.html" with page_obj=lists_page_obj page_param='lists_page' %}
 
   <h2>Recent engagement</h2>
   {% if ratings %}
@@ -82,6 +83,9 @@
         </li>
       {% endfor %}
     </ul>
+    {% if stats.ratings > ratings|length %}
+      <p class="meta">Showing the latest {{ ratings|length }} of {{ stats.ratings }} ratings.</p>
+    {% endif %}
   {% else %}
     <p class="meta">No public ratings yet.</p>
   {% endif %}

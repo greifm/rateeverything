@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from ratings import services
 from ratings.models import (
+    MAX_BANDS_PER_VERSION,
     AuditEvent,
     Category,
     CategorySelection,
@@ -35,6 +36,25 @@ class RatingSystemVersionTests(AppTestCase):
             description,
             bands,
         )
+
+    def test_too_many_ranges_are_rejected(self):
+        bands = [
+            {
+                'lower': index,
+                'upper': index + 1,
+                'description': f'Range {index}',
+            }
+            for index in range(MAX_BANDS_PER_VERSION + 1)
+        ]
+        with self.assertRaises(ValidationError):
+            services.create_rating_system(
+                self.alice,
+                'Too many ranges',
+                MAX_BANDS_PER_VERSION + 1,
+                'ranges',
+                '',
+                bands,
+            )
 
     def test_no_change_creates_no_version(self):
         self.edit(SAME_BANDS)

@@ -5,5 +5,6 @@
   <h1>History of {{ item.name }} {% include "ratings/_item_badge.html" %}</h1>
   <p class="meta">Public changes to the item and its ratings. Deleted content and administrative events are not shown here.</p>
   {% include "ratings/_history.html" with events=events %}
+  {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' %}
   <p><a class="button" href="{{ item.get_absolute_url }}">Back to item</a></p>
 {% endblock %}

@@ -28,6 +28,7 @@
     {% else %}
       <p class="meta">No lists yet. <a href="{% url 'lists:list_create' %}">Create your first list</a>.</p>
     {% endif %}
+    {% include "ratings/_pagination.html" with page_obj=my_lists_page_obj page_param='my_lists_page' %}
   {% endif %}
 
   <h2>Public lists</h2>
@@ -50,6 +51,7 @@
   {% else %}
     <p class="meta">No user lists have been created yet.</p>
   {% endif %}
+  {% include "ratings/_pagination.html" with page_obj=public_lists_page_obj page_param='public_lists_page' %}
 
   <h2>Top lists across all users</h2>
   {% include "lists/_top_table.html" with rows=top_items %}
@@ -59,5 +61,8 @@
     <h3>{{ subject_list.subject.name }}</h3>
     {% include "lists/_top_table.html" with rows=subject_list.items %}
   {% endfor %}
+  {% if subject_count > subject_lists|length %}
+    <p class="meta">Showing the first {{ subject_lists|length }} of {{ subject_count }} subjects.</p>
+  {% endif %}
   <p class="meta"><a href="{% url 'lists:top' %}">See full top lists →</a></p>
 {% endblock %}

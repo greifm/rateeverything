@@ -1,7 +1,9 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -67,42 +69,62 @@ def _annotated_lists(queryset):
     )
 
 
+def _paginate(request, items, page_param='page'):
+    return Paginator(items, settings.LIST_PAGE_SIZE).get_page(
+        request.GET.get(page_param)
+    )
+
+
 def list_home(request):
     my_lists = []
+    my_lists_page = None
     if request.user.is_authenticated:
-        my_lists = list(
-            _annotated_lists(
-                UserList.objects.filter(
-                    owner=request.user, is_deleted=False
-                ).select_related('owner')
-            ).order_by('-updated_at', 'pk')
+        my_lists_queryset = _annotated_lists(
+            UserList.objects.filter(
+                owner=request.user, is_deleted=False
+            ).select_related('owner')
+        ).order_by('-updated_at', 'pk')
+        my_lists_page = _paginate(
+            request, my_lists_queryset, page_param='my_lists_page'
         )
-    public_lists = list(
+        my_lists = my_lists_page.object_list
+    public_lists_page = _paginate(
+        request,
         _annotated_lists(
             UserList.objects.filter(is_deleted=False).select_related('owner')
-        ).order_by('-updated_at', 'pk')[:50]
+        ).order_by('-updated_at', 'pk'),
+        page_param='public_lists_page',
     )
     top_items = services.global_top_items(limit=10)
+    subjects_queryset = Subject.objects.filter(is_deleted=False).order_by('name')
+    subject_count = subjects_queryset.count()
+    subjects = list(subjects_queryset[: settings.SUBJECT_DISPLAY_LIMIT])
     subject_lists = [
         {
             'subject': subject,
             'items': services.global_top_items(subject=subject, limit=5),
         }
-        for subject in Subject.objects.filter(is_deleted=False).order_by('name')
+        for subject in subjects
     ]
     return render(
         request,
         'lists/home.html',
         {
             'my_lists': my_lists,
-            'public_lists': public_lists,
+            'my_lists_page_obj': my_lists_page,
+            'public_lists': public_lists_page.object_list,
+            'public_lists_page_obj': public_lists_page,
             'top_items': top_items,
             'subject_lists': subject_lists,
+            'subject_count': subject_count,
         },
     )
 
 
 def list_top(request):
+    subjects_queryset = Subject.objects.filter(is_deleted=False).order_by('name')
+    subject_count = subjects_queryset.count()
+    subjects = list(subjects_queryset[: settings.SUBJECT_DISPLAY_LIMIT])
     return render(
         request,
         'lists/top.html',
@@ -115,11 +137,10 @@ def list_top(request):
                         subject=subject, limit=10
                     ),
                 }
-                for subject in Subject.objects.filter(
-                    is_deleted=False
-                ).order_by('name')
+                for subject in subjects
             ],
             'top_users': services.users_with_ratings(limit=30),
+            'subject_count': subject_count,
         },
     )
 
@@ -133,7 +154,9 @@ def user_top(request, username):
             'profile_user': profile_user,
             'top_items': services.user_top_items(profile_user, limit=10),
             'subject_lists': services.user_top_lists_by_subject(
-                profile_user, limit=5
+                profile_user,
+                limit=5,
+                max_subjects=settings.SUBJECT_DISPLAY_LIMIT,
             ),
         },
     )
@@ -198,27 +221,36 @@ def list_delete(request, pk):
 def list_detail(request, pk):
     user_list = _active_list(pk)
     entries = list(services.active_entries(user_list))
+    entries_page = _paginate(request, entries)
     rows = [
         {
             'entry': entry,
             'item': entry.item,
             'summary': rating_services.item_summary(entry.item),
         }
-        for entry in entries
+        for entry in entries_page.object_list
     ]
     can_edit = request.user.is_authenticated and (
         user_list.owner_id == request.user.pk or request.user.is_superuser
     )
     available_items = []
+    available_item_count = 0
+    add_query = ''
     if can_edit:
         taken_item_ids = [entry.item_id for entry in entries]
-        available_items = list(
-            Item.objects.filter(
-                is_deleted=False, subject__is_deleted=False
+        available_queryset = Item.objects.filter(
+            is_deleted=False, subject__is_deleted=False
+        ).exclude(pk__in=taken_item_ids)
+        add_query = request.GET.get('add_q', '').strip()
+        if add_query:
+            available_queryset = available_queryset.filter(
+                Q(name__icontains=add_query)
+                | Q(subject__name__icontains=add_query)
             )
-            .exclude(pk__in=taken_item_ids)
-            .select_related('subject')
-            .order_by('name')
+        available_item_count = available_queryset.count()
+        available_items = list(
+            available_queryset.select_related('subject')
+            .order_by('name', 'pk')[: settings.LIST_PAGE_SIZE]
         )
     return render(
         request,
@@ -226,8 +258,11 @@ def list_detail(request, pk):
         {
             'user_list': user_list,
             'rows': rows,
-            'can_edit': can_edit,
+            'page_obj': entries_page,
             'available_items': available_items,
+            'available_item_count': available_item_count,
+            'add_query': add_query,
+            'can_edit': can_edit,
         },
     )
 

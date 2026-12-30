@@ -45,7 +45,7 @@
               <td>
                 <form method="post" action="{% url 'lists:list_remove_item' user_list.pk row.item.pk %}">
                   {% csrf_token %}
-                  <input type="hidden" name="next" value="{{ request.path }}">
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
                   <button class="button small danger" type="submit">REMOVE</button>
                 </form>
               </td>
@@ -57,15 +57,28 @@
   {% else %}
     <p class="meta">This list has no items yet.</p>
   {% endif %}
+  {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' %}
 
   {% if can_edit %}
     <section class="panel">
       <h2>Add an item</h2>
+      <form method="get" class="search-form">
+        <div class="field">
+          <label for="id_add_q">Find an item</label>
+          <div class="search-row">
+            <input type="text" name="add_q" id="id_add_q" value="{{ add_query }}" placeholder="Search by item or subject">
+            <button class="button" type="submit">SEARCH</button>
+          </div>
+        </div>
+      </form>
       {% if available_items %}
+        {% if available_item_count > available_items|length %}
+          <p class="meta">Showing the first {{ available_items|length }} of {{ available_item_count }} matching available items. Refine the search to see more.</p>
+        {% endif %}
         <form method="post" action="{% url 'lists:add_item' %}">
           {% csrf_token %}
           <input type="hidden" name="list" value="{{ user_list.pk }}">
-          <input type="hidden" name="next" value="{{ request.path }}">
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
           <div class="field">
             <label for="id_item">Item</label>
             <select name="item" id="id_item">
@@ -76,6 +89,8 @@
           </div>
           <button class="button" type="submit">ADD ITEM</button>
         </form>
+      {% elif add_query %}
+        <p class="meta">No available items match "{{ add_query }}".</p>
       {% else %}
         <p class="meta">No available items left to add.</p>
       {% endif %}

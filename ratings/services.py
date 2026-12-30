@@ -1,6 +1,7 @@
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import URLValidator
@@ -8,6 +9,7 @@ from django.db import transaction
 from django.db.models import Count, Max, Q
 
 from .models import (
+    MAX_BANDS_PER_VERSION,
     MAX_WEIGHT,
     MAX_SCALE_VALUE,
     AuditEvent,
@@ -229,6 +231,15 @@ def normalise_structure(max_value, kind, description, bands):
 
     if not cleaned:
         raise ValidationError({'bands': 'Add at least one range.'})
+    if len(cleaned) > MAX_BANDS_PER_VERSION:
+        raise ValidationError(
+            {
+                'bands': (
+                    f'A rating system version can have at most '
+                    f'{MAX_BANDS_PER_VERSION} ranges.'
+                )
+            }
+        )
     cleaned.sort(key=lambda band: band['lower'])
     if cleaned[0]['lower'] != Decimal('0.00'):
         raise ValidationError({'bands': 'Ranges must start at 0.00.'})
@@ -1627,7 +1638,8 @@ def nav_context(request):
         if request.COOKIES.get('rateeverything_theme') == 'light'
         else 'dark'
     )
+    nav_subjects = Subject.objects.filter(is_deleted=False).order_by('name')
     return {
-        'nav_subjects': Subject.objects.filter(is_deleted=False).order_by('name'),
+        'nav_subjects': nav_subjects[: settings.SUBJECT_DISPLAY_LIMIT],
         'theme': theme,
     }

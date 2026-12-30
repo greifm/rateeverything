@@ -39,7 +39,10 @@
     <div>
       <h2>Overall</h2>
       {% if user_overall_rows %}
-        <p class="meta">Mean of {{ user_overall_rows|length }} user{{ user_overall_rows|length|pluralize }} overall score{{ user_overall_rows|length|pluralize }}. Each user's overall is their normalised primary-category score, or their weighted category summary when they have no primary category.</p>
+        <p class="meta">Mean of {{ user_overall_count }} user{{ user_overall_count|pluralize }} overall score{{ user_overall_count|pluralize }}. Each user's overall is their normalised primary-category score, or their weighted category summary when they have no primary category.</p>
+        {% if user_overall_count > user_overall_rows|length %}
+          <p class="meta">Showing the top {{ user_overall_rows|length }} of {{ user_overall_count }} users with overall scores.</p>
+        {% endif %}
       {% else %}
         <p class="meta">No ratings yet. Be the first to rate this item.</p>
       {% endif %}
@@ -119,6 +122,7 @@
             {% endfor %}
           </tbody>
         </table>
+        {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' %}
       {% else %}
         {% if user.is_authenticated %}
           <p class="callout">
@@ -139,7 +143,7 @@
             <form method="post" action="{% url 'lists:add_item' %}">
               {% csrf_token %}
               <input type="hidden" name="item" value="{{ item.pk }}">
-              <input type="hidden" name="next" value="{{ request.path }}">
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
               <div class="field">
                 <label for="id_list">Add to list</label>
                 <select name="list" id="id_list">
@@ -150,6 +154,9 @@
               </div>
               <button class="button small" type="submit">ADD TO LIST</button>
             </form>
+            {% if user_lists_total > user_lists|length %}
+              <p class="meta">Showing {{ user_lists|length }} of {{ user_lists_total }} lists. <a href="{% url 'lists:home' %}">View all lists</a>.</p>
+            {% endif %}
           {% else %}
             <p class="meta"><a href="{% url 'lists:list_create' %}">Create a list</a> to collect items.</p>
           {% endif %}
@@ -170,6 +177,9 @@
               {% endfor %}
             </tbody>
           </table>
+          {% if user_overall_count > user_overall_rows|length %}
+            <p class="meta">Showing the top {{ user_overall_rows|length }} of {{ user_overall_count }} users.</p>
+          {% endif %}
         {% else %}
           <p class="meta">No user overalls yet.</p>
         {% endif %}
@@ -205,6 +215,9 @@
               </li>
             {% endfor %}
           </ul>
+          {% if rating_row_count > rating_rows|length %}
+            <p class="meta">Showing the latest {{ rating_rows|length }} of {{ rating_row_count }} rating entries. Open a category page for its full rating list.</p>
+          {% endif %}
         {% else %}
           <p class="meta">No ratings yet.</p>
         {% endif %}

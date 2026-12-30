@@ -44,3 +44,14 @@ def versioned_static(path):
     if absolute_path:
         return f'{url}?v={int(os.path.getmtime(absolute_path))}'
     return url
+
+
+@register.simple_tag(takes_context=True)
+def page_url(context, page_number, page_param='page', anchor=''):
+    """Build a query string that changes one pagination parameter."""
+    request = context.get('request')
+    if request is None:
+        return f'?{page_param}={page_number}{anchor}'
+    params = request.GET.copy()
+    params[page_param] = page_number
+    return f'?{params.urlencode()}{anchor}'

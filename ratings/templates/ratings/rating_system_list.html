@@ -48,4 +48,5 @@
   {% else %}
     <p class="meta">No rating systems yet.</p>
   {% endif %}
+  {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' %}
 {% endblock %}
