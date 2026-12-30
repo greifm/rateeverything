@@ -53,11 +53,15 @@ resolve the remaining ambiguities for the first release.
 - Copying a system copies every version and its bands, preserving version
   numbers. Only the copy's owner can edit the copy.
 - Users keep a personal accepted-category list per subject. Creating or copying
-  a category automatically accepts it for that user. Subject pages list the
-  current user's categories first, then other users' categories, and offer
-  add/remove controls. Item pages show only accepted categories to signed-in
-  users; anonymous visitors see all active categories. Removing an accepted
-  category also clears it as primary if it was selected.
+  a category automatically accepts it for that user. Each subject has a
+  categories page at `/subjects/<slug>/categories/` that lists the current
+  user's categories first, then other users' categories, and offers add/remove
+  controls; the subject page links to it and each item page has an
+  `ADD CATEGORIES` button that links to it. That categories page also includes
+  the primary-category selector, as does the item page. Item pages show only
+  accepted categories to signed-in users; anonymous visitors see all active
+  categories. Removing an accepted category also clears it as primary if it
+  was selected.
 - Category titles link to a category detail page showing subject, weight,
   description, creator, copy attribution, aggregate rating/item counts and
   average, the ratings using the category, and all public history events
@@ -88,7 +92,8 @@ resolve the remaining ambiguities for the first release.
   same record and records history. Soft-deleting a rating allows a later new
   rating for the same triple.
 - A user's primary-category choice applies to a subject, not an individual
-  item. Only the user changes their own choice. Clearing is allowed.
+  item. Only the user changes their own choice. Clearing is allowed. The
+  selector is available on that subject's categories page and on item pages.
 - Per-user overall: primary-category score if selected and rated, otherwise
   the weighted summary (excluding the primary category if one is selected).
   Cross-user overall: arithmetic mean of users' normalised overalls.
