@@ -243,14 +243,14 @@ resolve the remaining ambiguities for the first release.
   remains non-commercial unless a commercial agreement is in place, and
   OpenStreetMap search results retain their ODbL attribution.
 - Theme preference is stored in a browser cookie `rateeverything_theme`
-  (`light` or `dark`, default `dark`) and toggled by a no-JS POST form in the
+  (`light` or `dark`, default `light`) and toggled by a no-JS POST form in the
   nav whose button uses minimalist sun/moon SVG icons. The server renders
   `data-theme` on `<html>` from the cookie, so there is no flash or
-  localStorage dependency. The default dark theme is an early-2000s
-  green/black portal with square beveled boxes, title bars, pixel and
-  monospace accents, and Verdana/Trebuchet typography. Light mode is a
-  separate blue/white early-2000s desktop portal with underlined links; the
-  ASCII banner, pixel logo, and terminal-only accents are hidden.
+  localStorage dependency. The default light theme is a blue/white early-2000s
+  desktop portal with square beveled boxes, title bars, underlined links, and
+  Verdana/Trebuchet typography. The optional dark theme is the green/black
+  terminal-accented variant with pixel and monospace accents; the light theme
+  hides the ASCII banner, pixel logo, and terminal-only accents.
 - A local `seed_uat` management command prepares repeatable UAT data. It makes
   at most one TMDB search and one Nominatim search per run (with bundled fallback
   items and an `--offline` flag) and creates the `uat_alice`, `uat_bob`,

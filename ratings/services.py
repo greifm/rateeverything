@@ -1791,9 +1791,9 @@ def restore_rating(actor, rating):
 
 def nav_context(request):
     theme = (
-        'light'
-        if request.COOKIES.get('rateeverything_theme') == 'light'
-        else 'dark'
+        'dark'
+        if request.COOKIES.get('rateeverything_theme') == 'dark'
+        else 'light'
     )
     subjects = list(
         Subject.objects.filter(is_deleted=False).order_by('name')

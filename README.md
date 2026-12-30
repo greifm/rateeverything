@@ -95,13 +95,13 @@ Product requirements and build assumptions live in
   superuser restore through the Django admin.
 - Standard Django login/register/logout with no email integration, and a
   private profile country/state.
-- Two CSS themes: the default is a dark green/black early-2000s portal with
-  terminal accents (pixel logo, monospace status), and the light theme is a
-  classic blue-and-white 2000s desktop portal. Both use square beveled panels,
+- Two CSS themes: the default is a classic blue-and-white 2000s desktop portal,
+  and an optional dark green/black early-2000s terminal theme adds a pixel
+  logo, monospace status, and ASCII banner. Both use square beveled panels,
   title bars, underlined links, and Verdana/Trebuchet typography. A minimalist
   sun/moon icon in the nav submits a POST toggle that stores the choice in a
-  `rateeverything_theme` cookie for a year. Light mode hides the ASCII banner,
-  pixel logo, and terminal-only decorations.
+  `rateeverything_theme` cookie for a year. The light theme hides the ASCII
+  banner, pixel logo, and terminal-only decorations.
 - Responsive layout: the header reflows into a compact mobile bar, long
   navigation opens as a dropdown menu, data tables scroll horizontally inside
   accessible regions, controls get larger touch targets, and content drops to

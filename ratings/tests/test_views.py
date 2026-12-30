@@ -42,12 +42,12 @@ class PublicViewTests(AppTestCase):
 
     def test_theme_toggle_markup(self):
         response = self.client.get(reverse('ratings:home'))
-        self.assertContains(response, 'data-theme="dark"')
+        self.assertContains(response, 'data-theme="light"')
         self.assertContains(response, reverse('ratings:toggle_theme'))
         self.assertContains(response, 'class="theme-toggle"')
         self.assertContains(response, 'class="icon-sun"')
         self.assertContains(response, 'class="icon-moon"')
-        self.assertContains(response, 'Switch to light mode')
+        self.assertContains(response, 'Switch to dark mode')
         self.assertContains(response, 'ratings/style.css?v=')
 
     def test_mobile_navigation_toggle_markup(self):
@@ -86,29 +86,31 @@ class PublicViewTests(AppTestCase):
         self.assertContains(response, 'class="skip-link"')
         self.assertContains(response, 'id="main"')
 
-    def test_theme_toggle_view_sets_cookie_and_renders_light_theme(self):
+    def test_theme_toggle_view_defaults_light_and_persists_dark(self):
         home_url = reverse('ratings:home')
+        response = self.client.get(home_url)
+        self.assertContains(response, 'data-theme="light"')
         response = self.client.post(
             reverse('ratings:toggle_theme'), {'next': home_url}
         )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response['Location'], home_url)
         self.assertEqual(
-            response.cookies['rateeverything_theme'].value, 'light'
+            response.cookies['rateeverything_theme'].value, 'dark'
         )
         self.assertTrue(response.cookies['rateeverything_theme']['httponly'])
         response = self.client.get(home_url)
-        self.assertContains(response, 'data-theme="light"')
-        self.assertContains(response, 'Switch to dark mode')
+        self.assertContains(response, 'data-theme="dark"')
+        self.assertContains(response, 'Switch to light mode')
         response = self.client.post(
             reverse('ratings:toggle_theme'), {'next': home_url}
         )
         self.assertEqual(
-            response.cookies['rateeverything_theme'].value, 'dark'
+            response.cookies['rateeverything_theme'].value, 'light'
         )
         response = self.client.get(home_url)
-        self.assertContains(response, 'data-theme="dark"')
-        self.assertContains(response, 'Switch to light mode')
+        self.assertContains(response, 'data-theme="light"')
+        self.assertContains(response, 'Switch to dark mode')
 
     def test_external_reference_url_is_not_rendered(self):
         item = services.create_item(

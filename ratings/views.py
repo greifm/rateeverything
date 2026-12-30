@@ -251,7 +251,7 @@ def recent_activity_fragment(request):
 
 @require_POST
 def toggle_theme(request):
-    current = request.COOKIES.get('rateeverything_theme', 'dark')
+    current = request.COOKIES.get('rateeverything_theme', 'light')
     new_theme = 'dark' if current == 'light' else 'light'
     response = redirect(_safe_next(request, reverse('ratings:home')))
     response.set_cookie(
