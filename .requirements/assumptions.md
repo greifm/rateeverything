@@ -57,11 +57,10 @@ resolve the remaining ambiguities for the first release.
   categories page at `/subjects/<slug>/categories/` that lists the current
   user's categories first, then other users' categories, and offers add/remove
   controls; the subject page links to it and each item page has an
-  `ADD CATEGORIES` button that links to it. That categories page also includes
-  the primary-category selector, as does the item page. Item pages show only
-  accepted categories to signed-in users; anonymous visitors see all active
-  categories. Removing an accepted category also clears it as primary if it
-  was selected.
+  `ADD CATEGORIES` button that links to it. That categories page also holds the
+  primary-category selector. Item pages show only accepted categories to
+  signed-in users; anonymous visitors see all active categories. Removing an
+  accepted category also clears it as primary if it was selected.
 - Category titles link to a category detail page showing subject, weight,
   description, creator, copy attribution, aggregate rating/item counts and
   average, the ratings using the category, and all public history events
@@ -93,7 +92,7 @@ resolve the remaining ambiguities for the first release.
   rating for the same triple.
 - A user's primary-category choice applies to a subject, not an individual
   item. Only the user changes their own choice. Clearing is allowed. The
-  selector is available on that subject's categories page and on item pages.
+  selector lives on that subject's categories page.
 - Per-user overall: primary-category score if selected and rated, otherwise
   the weighted summary (excluding the primary category if one is selected).
   Cross-user overall: arithmetic mean of users' normalised overalls.

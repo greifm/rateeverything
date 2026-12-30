@@ -37,8 +37,8 @@ Product requirements and build assumptions live in
   added or removed on that subject's categories page, and item pages show only
   the accepted categories to signed-in users (anonymous visitors see all).
   Subject pages link to the categories page, and item pages have an
-  `ADD CATEGORIES` button that links to it. The primary-category selector is
-  also available on the categories page.
+  `ADD CATEGORIES` button that links to it. The primary-category selector lives
+  on the categories page.
 - Category titles link to a category detail page showing metadata, rating/item
   counts and average, ratings using the category, and every public change under
   it. Signed-in users also see the distinct rating systems used by their active
