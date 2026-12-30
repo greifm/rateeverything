@@ -52,9 +52,11 @@ resolve the remaining ambiguities for the first release.
 - Category names are not required to be unique. Copies keep the source name
   and weight and are owned by the copier.
 - Rating systems are global and reusable; any active system can be selected
-  for any item/category. If the user has no last-used system, their most
-  recently used system on any item is preferred, then their newest system,
-  then the oldest shared system.
+  for any item/category. On the rating form, the user's most recently used
+  system in that category (across all items) is preferred, independent of the
+  item being rated. If that category has no history, their most recently used
+  system on any item is preferred, then their newest system, then the oldest
+  shared system.
 - System names are not required to be unique. The owner may rename a system;
   renaming does not create a new version. Maxima are immutable. Version
   comparison uses normalised, stripped description text and Levenshtein

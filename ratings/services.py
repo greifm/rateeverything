@@ -1636,19 +1636,24 @@ def item_summary(item):
     }
 
 
-def last_used_system_for(user, item, category):
+def last_used_system_for(user, category):
+    """Return the system to preselect for a user rating this category.
+
+    Prefer the user's most recent active rating in this category (on any item).
+    Categories without history fall back to the user's latest rating anywhere,
+    then their newest system, then the oldest shared system.
+    """
     if not getattr(user, 'is_authenticated', False):
         return None
     rating = (
         Rating.objects.filter(
             user=user,
-            item=item,
             category=category,
             is_deleted=False,
             rating_system__is_deleted=False,
         )
         .select_related('rating_system')
-        .order_by('-updated_at')
+        .order_by('-updated_at', '-pk')
         .first()
     )
     if rating:
@@ -1660,7 +1665,7 @@ def last_used_system_for(user, item, category):
             rating_system__is_deleted=False,
         )
         .select_related('rating_system')
-        .order_by('-updated_at')
+        .order_by('-updated_at', '-pk')
         .first()
     )
     if rating:

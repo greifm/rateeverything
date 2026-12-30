@@ -938,6 +938,73 @@ class RatingGuideViewTests(AppTestCase):
         html = response.content.decode()
         self.assertLess(html.index('Save rating'), html.index('id="rating-guide"'))
 
+    def test_rating_form_defaults_to_category_last_used_system(self):
+        coffee_system = services.create_rating_system(
+            self.alice,
+            'Coffee scale',
+            5,
+            'description',
+            'Coffee scale',
+            [],
+        )
+        food = services.create_category(self.alice, self.movie, 'Food')
+        coffee = services.create_category(self.alice, self.cafe, 'Coffee')
+        coffee_item = services.create_item(
+            self.alice,
+            self.cafe,
+            'Coffee One',
+            'https://example.com/coffee-one',
+        )
+        food_rating = services.create_rating(
+            self.alice,
+            self.jaws,
+            food,
+            self.range_system,
+            Decimal('70'),
+        )
+        coffee_rating = services.create_rating(
+            self.alice,
+            coffee_item,
+            coffee,
+            coffee_system,
+            Decimal('4'),
+        )
+        now = timezone.now()
+        Rating.objects.filter(pk=food_rating.pk).update(
+            updated_at=now - timedelta(hours=1)
+        )
+        Rating.objects.filter(pk=coffee_rating.pk).update(updated_at=now)
+        other_food = services.create_item(
+            self.alice,
+            self.movie,
+            'Food Two',
+            'https://example.com/food-two',
+        )
+        other_coffee = services.create_item(
+            self.alice,
+            self.cafe,
+            'Coffee Two',
+            'https://example.com/coffee-two',
+        )
+        self.client.force_login(self.alice)
+
+        food_response = self.client.get(
+            reverse('ratings:rate_item', args=[other_food.pk, food.pk])
+        )
+        self.assertEqual(food_response.status_code, 200)
+        self.assertEqual(
+            food_response.context['form'].initial['rating_system'],
+            self.range_system.pk,
+        )
+        coffee_response = self.client.get(
+            reverse('ratings:rate_item', args=[other_coffee.pk, coffee.pk])
+        )
+        self.assertEqual(coffee_response.status_code, 200)
+        self.assertEqual(
+            coffee_response.context['form'].initial['rating_system'],
+            coffee_system.pk,
+        )
+
     def test_rating_guide_endpoint_returns_current_and_frozen_versions(self):
         current = self.range_system.current_version
         services.update_rating_system(

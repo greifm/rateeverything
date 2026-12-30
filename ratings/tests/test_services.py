@@ -661,35 +661,81 @@ class RatingTests(AppTestCase):
             Decimal('70'),
         )
         self.assertEqual(
-            services.last_used_system_for(
-                self.alice, self.jaws, self.story
-            ),
+            services.last_used_system_for(self.alice, self.story),
             self.range_system,
         )
-        other_item = services.create_item(
-            self.alice,
-            self.movie,
-            'Jaws 2',
-            'https://example.com/jaws2',
-        )
         self.assertEqual(
-            services.last_used_system_for(
-                self.alice, other_item, self.acting
-            ),
+            services.last_used_system_for(self.alice, self.acting),
             self.range_system,
         )
         bob_system = services.create_rating_system(
             self.bob, 'Bob scale', 5, 'description', 'Bob scale', []
         )
         self.assertEqual(
-            services.last_used_system_for(self.bob, self.jaws, self.acting),
+            services.last_used_system_for(self.bob, self.acting),
             bob_system,
         )
         self.assertEqual(
-            services.last_used_system_for(
-                self.admin, self.jaws, self.story
-            ),
+            services.last_used_system_for(self.admin, self.story),
             self.range_system,
+        )
+
+    def test_last_used_system_is_chosen_per_category(self):
+        other_item = services.create_item(
+            self.alice,
+            self.movie,
+            'Jaws 2',
+            'https://example.com/jaws2',
+        )
+        acting_system = services.create_rating_system(
+            self.alice, 'Acting scale', 5, 'description', 'Acting scale', []
+        )
+        newer_story_system = services.create_rating_system(
+            self.alice, 'Story stars', 5, 'description', 'Story stars', []
+        )
+        older_story_rating = services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('70'),
+        )
+        newer_story_rating = services.create_rating(
+            self.alice,
+            other_item,
+            self.story,
+            newer_story_system,
+            Decimal('4'),
+        )
+        acting_rating = services.create_rating(
+            self.alice,
+            self.jaws,
+            self.acting,
+            acting_system,
+            Decimal('4'),
+        )
+        now = timezone.now()
+        Rating.objects.filter(pk=older_story_rating.pk).update(
+            updated_at=now - timedelta(hours=2)
+        )
+        Rating.objects.filter(pk=newer_story_rating.pk).update(
+            updated_at=now - timedelta(hours=1)
+        )
+        Rating.objects.filter(pk=acting_rating.pk).update(updated_at=now)
+        self.assertEqual(
+            services.last_used_system_for(self.alice, self.story),
+            newer_story_system,
+        )
+        self.assertEqual(
+            services.last_used_system_for(self.alice, self.acting),
+            acting_system,
+        )
+        unused_category = services.create_category(
+            self.alice, self.movie, 'Unused'
+        )
+        self.assertEqual(
+            services.last_used_system_for(self.alice, unused_category),
+            acting_system,
         )
 
 

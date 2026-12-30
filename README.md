@@ -38,7 +38,9 @@ Product requirements and build assumptions live in
   TMDB API request for it.
 - Shared, user-created categories with weights and shared, reusable rating
   systems with automatic `v{major}.{minor}` versions and optional frozen
-  versions on ratings.
+  versions on ratings. The rating form remembers the most recently used rating
+  system per user and category, so separate categories can keep separate
+  scales without reselecting them.
 - Each user keeps a personal accepted-category list per subject. New and copied
   categories are accepted automatically for their creator; categories can be
   added or removed on that subject's categories page, and item pages show only

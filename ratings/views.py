@@ -1291,7 +1291,7 @@ def rate_item(request, item_pk, category_pk):
         messages.info(request, 'Edit your existing rating below.')
         return redirect('ratings:rating_edit', pk=existing.pk)
 
-    initial_system = services.last_used_system_for(request.user, item, category)
+    initial_system = services.last_used_system_for(request.user, category)
     form = forms.RatingForm(
         request.POST or None,
         user=request.user,
