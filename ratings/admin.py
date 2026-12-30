@@ -1,8 +1,9 @@
+from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
-from . import services
+from . import providers, services
 from .models import (
     AuditEvent,
     Category,
@@ -91,8 +92,37 @@ class UserProfileAdmin(SuperuserOnlyAdminMixin, SoftDeleteAdmin):
     list_filter = ('is_deleted',)
 
 
+class SubjectAdminForm(forms.ModelForm):
+    provider = forms.ChoiceField(
+        required=False,
+        label='Search provider',
+        help_text=(
+            'Choose a provider declared in ratings/providers.py. A subject '
+            'only needs a provider key to use its search and item checks.'
+        ),
+    )
+
+    class Meta:
+        model = Subject
+        fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        choices = [('', 'None')]
+        choices.extend(
+            (spec.key, f'{spec.name} ({spec.subject_type})')
+            for spec in providers.provider_specs()
+        )
+        current = self.instance.provider if self.instance else ''
+        known_keys = {key for key, label in choices}
+        if current and current not in known_keys:
+            choices.append((current, f'{current} (unregistered provider)'))
+        self.fields['provider'].choices = choices
+
+
 @admin.register(Subject)
 class SubjectAdmin(SuperuserOnlyAdminMixin, SoftDeleteAdmin):
+    form = SubjectAdminForm
     list_display = ('name', 'slug', 'external_database_name', 'provider', 'is_deleted')
     search_fields = ('name', 'slug', 'external_database_name')
     list_filter = ('is_deleted', 'provider')

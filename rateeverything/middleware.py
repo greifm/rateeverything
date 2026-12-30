@@ -5,6 +5,8 @@ from django.conf import settings
 from django.core.cache import cache
 from django.shortcuts import render
 
+from ratings import providers
+
 
 class ContentSecurityPolicyMiddleware:
     """Add a nonce-based CSP and a small set of browser security headers."""
@@ -20,7 +22,9 @@ class ContentSecurityPolicyMiddleware:
             'Permissions-Policy',
             'camera=(), microphone=(), geolocation=(), payment=()',
         )
-        image_sources = ' '.join(["'self'", *settings.CSP_IMG_SRC])
+        image_sources = ' '.join(
+            ["'self'", *providers.csp_image_sources()]
+        )
         if request.path.startswith('/admin/'):
             response.headers.setdefault(
                 'Content-Security-Policy',

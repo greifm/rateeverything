@@ -22,7 +22,7 @@ each subject aligns with one publicly accessible external database.
 | FR-7 | **Access and accounts.** Anonymous visitors can read all public content; all writes require login. Use standard Django username/password authentication with no email integration. Users edit only their own items, categories, systems, ratings, and primary choices. Deleting items, categories, and rating systems requires membership in the `Content Admins` group or the Django superuser; deleting ratings and lists remains available to their owners. Only the Django superuser restores soft-deleted records. |
 | FR-8 | **Privacy and location.** Only usernames are public. A user's country and optional state, if recorded, are private; the app never infers location from IP. Same-state cafe ordering is deferred with the descoped structured cafe location. |
 | FR-9 | **History and soft delete.** Create, update, copy, and version events are retained. Public item, category, rating-system, rating, and primary-choice history is visible while the referenced content is active; soft-deleted content and delete/restore events are visible only to the superuser. History is viewable per item and per user. Every application model has `is_deleted`; built-in Django models keep native deletion. Soft-deleted records are hidden publicly until the superuser restores them. |
-| FR-10 | **Future subjects.** Additional subjects beyond movies and cafes are expected; adding one must not require redesigning ratings, categories, systems, or history. |
+| FR-10 | **Future subjects.** Additional subjects beyond movies and cafes are expected. A subject provider declares its search endpoint/parser, search fields, allowed image hosts, canonical URL/id rules, rate-limit scope, attribution, subject type, and incomplete-item support; adding a subject must not require redesigning ratings, categories, systems, history, or provider-specific branches in views and templates. |
 
 ## Non-functional requirements
 
@@ -30,10 +30,10 @@ each subject aligns with one publicly accessible external database.
 | --- | --- |
 | NFR-1 | **Privacy.** Only usernames are public; user location data stays private; history never exposes private profile data. |
 | NFR-2 | **Data integrity.** Scores stay within 0..max at two-decimal precision; ranges have no gaps; maxima are immutable; versions and history are retained. |
-| NFR-3 | **Extensibility.** Adding a subject must not require redesigning rating, category, system, version, or history storage. |
+| NFR-3 | **Extensibility.** Adding a subject must not require redesigning rating, category, system, version, or history storage. Registering a provider plus seeding an admin subject is sufficient; the registry drives search forms, validation, image hosts/CSP, attribution, and incomplete-item behavior. |
 | NFR-4 | **Public read access.** Reading public content requires no account. |
 | NFR-5 | **Bounded listings.** Collection pages paginate after a configured maximum (default 20 entries); embedded previews and subject sections have explicit maxima; and the item-page add-to-list and list add-item pickers are capped or searchable with bounded results. Pager links preserve sort, filter, and search parameters. Rating-system versions contain at most 100 ranges. |
-| NFR-6 | **Security, accessibility, and mobile use.** Production runs behind an HTTPS reverse proxy with secure cookies/HSTS, CSRF protection, a nonce-based CSP, auth throttling, allowlisted external images, signed provider-result selections, and superuser-only private admin data. Public pages provide keyboard focus, skip navigation, labeled tables/forms, responsive layouts, and reduced-motion support. |
+| NFR-6 | **Security, accessibility, and mobile use.** Production runs behind an HTTPS reverse proxy with secure cookies/HSTS, CSRF protection, a nonce-based CSP, auth throttling, images restricted to provider-declared hosts, signed provider-result selections, and superuser-only private admin data. Public pages provide keyboard focus, skip navigation, labeled tables/forms, responsive layouts, and reduced-motion support. |
 
 ## Excluded from the first release
 

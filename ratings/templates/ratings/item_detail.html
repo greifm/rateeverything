@@ -4,8 +4,8 @@
 {% block content %}
   <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:subject_detail' item.subject.slug %}">{{ item.subject.name }}</a> / {{ item.name }}</nav>
   <header class="item-header">
-    {% if item.main_image_url and item.subject.slug == "movie" %}
-      <img class="item-poster" src="{{ item.main_image_url }}" alt="Poster for {{ item.name }}" width="185" height="278" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+    {% if item.main_image_url and show_item_image %}
+      <img class="item-poster" src="{{ item.main_image_url }}" alt="Image for {{ item.name }}" width="185" height="278" loading="lazy" decoding="async" referrerpolicy="no-referrer">
     {% endif %}
     <div class="item-header-text">
       <h1>{{ item.name }} {% include "ratings/_item_badge.html" %}</h1>

@@ -60,6 +60,18 @@ class PublicViewTests(AppTestCase):
         self.assertContains(response, 'id="primary-nav"')
         self.assertContains(response, 'id="account-nav"')
 
+    def test_footer_attributes_only_active_subject_providers(self):
+        response = self.client.get(reverse('ratings:home'))
+        self.assertContains(response, 'Movie search via')
+        self.assertContains(response, 'TMDB')
+        self.assertContains(response, 'Cafe search data ©')
+        self.assertContains(response, 'OpenStreetMap contributors')
+        self.cafe.is_deleted = True
+        self.cafe.save(update_fields=['is_deleted', 'updated_at'])
+        response = self.client.get(reverse('ratings:home'))
+        self.assertContains(response, 'Movie search via')
+        self.assertNotContains(response, 'OpenStreetMap contributors')
+
     def test_security_headers_and_content_security_policy(self):
         response = self.client.get(reverse('ratings:home'))
         csp = response['Content-Security-Policy']
@@ -1433,6 +1445,13 @@ class LoginRateLimitTests(AppTestCase):
 
 
 class AdminViewTests(AppTestCase):
+    def test_admin_subject_form_lists_registered_providers(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('admin:ratings_subject_add'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'TMDB (movie)')
+        self.assertContains(response, 'OpenStreetMap Nominatim (cafe)')
+
     def test_superuser_can_restore_item_via_admin_action(self):
         services.soft_delete_item(self.alice, self.jaws)
         self.client.force_login(self.admin)
@@ -1603,6 +1622,20 @@ class ItemSearchViewTests(AppTestCase):
         self.assertContains(response, 'No cafe matches')
         self.assertContains(response, 'Runyeh, Heathridge')
         self.assertNotContains(response, 'Runyeh, heathridge')
+
+    def test_item_image_display_follows_provider_support(self):
+        cafe_item = services.create_item(
+            self.alice,
+            self.cafe,
+            'Cafe With Stored Image',
+            'https://example.com/cafe-with-image',
+        )
+        Item.objects.filter(pk=cafe_item.pk).update(
+            main_image_url='https://image.tmdb.org/t/p/w185/cafe.jpg'
+        )
+        response = self.client.get(cafe_item.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'class="item-poster"')
 
     @override_settings(TMDB_API_KEY='')
     def test_missing_provider_config_shows_error(self):

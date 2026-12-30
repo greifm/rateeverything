@@ -1145,6 +1145,51 @@ class ItemImageValidationTests(AppTestCase):
             'https://image.tmdb.org/t/p/w185/poster.jpg',
         )
 
+    def test_image_hosts_are_declared_per_provider(self):
+        with self.assertRaises(ValidationError):
+            services.create_item(
+                self.alice,
+                self.cafe,
+                'Cafe With Movie Poster',
+                'https://example.com/cafe-image',
+                main_image_url='https://image.tmdb.org/t/p/w185/poster.jpg',
+            )
+
+    def test_provider_reference_must_match_provider_rules(self):
+        with self.assertRaises(ValidationError):
+            services.create_item(
+                self.alice,
+                self.movie,
+                'Wrong Domain Film',
+                'https://example.com/movie/550',
+                '550',
+            )
+        with self.assertRaises(ValidationError):
+            services.create_item(
+                self.alice,
+                self.movie,
+                'Wrong Id Film',
+                'https://www.themoviedb.org/movie/550',
+                'not-a-number',
+            )
+
+    def test_update_item_validates_provider_reference(self):
+        item = services.create_item(
+            self.alice,
+            self.movie,
+            'Good Reference Film',
+            'https://www.themoviedb.org/movie/550',
+            '550',
+        )
+        with self.assertRaises(ValidationError):
+            services.update_item(
+                self.alice,
+                item,
+                'Good Reference Film',
+                'https://example.com/movie/550',
+                '550',
+            )
+
 
 class CategoryDeletionCopyTests(AppTestCase):
     def test_delete_category_copies_for_other_users_and_relinks(self):

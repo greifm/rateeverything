@@ -22,8 +22,6 @@ env = environ.Env(
     DEBUG=(bool, False),
     ALLOWED_HOSTS=(list, []),
     CSRF_TRUSTED_ORIGINS=(list, []),
-    IMAGE_HOST_ALLOWLIST=(list, ['image.tmdb.org']),
-    CSP_IMG_SRC=(list, ['https://image.tmdb.org', 'data:']),
 )
 environ.Env.read_env(BASE_DIR / '.env')
 
@@ -66,12 +64,6 @@ CSRF_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_HTTPONLY = env.bool('CSRF_COOKIE_HTTPONLY', default=True)
 SESSION_COOKIE_NAME = 'rateeverything_sessionid'
 CSRF_COOKIE_NAME = 'rateeverything_csrftoken'
-
-# Content Security Policy image hosts.
-CSP_IMG_SRC = env('CSP_IMG_SRC')
-
-# Image URLs supplied by providers are restricted to these hosts.
-IMAGE_HOST_ALLOWLIST = env('IMAGE_HOST_ALLOWLIST')
 
 # Login throttling (per client address plus username).
 LOGIN_RATE_LIMIT_ATTEMPTS = env.int('LOGIN_RATE_LIMIT_ATTEMPTS', default=10)

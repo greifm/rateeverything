@@ -49,6 +49,11 @@ services:
     image: caddy:2-alpine
     container_name: rateeverything-caddy
     restart: unless-stopped
+    # Opt in when this stack should own TLS and publish 80/443. An existing
+    # Caddy deployment should instead join rateeverything-edge and mount
+    # rateeverything-static, then run this stack without this profile.
+    profiles:
+      - bundled-caddy
     depends_on:
       - rateeverything-web
     ports:

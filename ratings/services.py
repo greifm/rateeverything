@@ -10,6 +10,7 @@ from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import Count, Max, Q
 
+from . import providers
 from .models import (
     MAX_BANDS_PER_VERSION,
     MAX_WEIGHT,
@@ -181,7 +182,12 @@ def _clean_external_url(value):
     return value
 
 
-def _clean_optional_url(value, field='main_image_url', label='Image URL'):
+def _clean_optional_url(
+    value,
+    field='main_image_url',
+    label='Image URL',
+    allowed_hosts=(),
+):
     value = (value or '').strip()
     if not value:
         return ''
@@ -197,9 +203,7 @@ def _clean_optional_url(value, field='main_image_url', label='Image URL'):
         port = parsed.port
     except ValueError:
         raise ValidationError({field: f'Enter a valid {label.lower()}.'})
-    allowed_hosts = {
-        host.casefold() for host in settings.IMAGE_HOST_ALLOWLIST
-    }
+    allowed_hosts = {host.casefold() for host in allowed_hosts}
     if (
         parsed.scheme != 'https'
         or parsed.username
@@ -665,7 +669,17 @@ def create_item(
         raise ValidationError('That subject has been deleted.')
     name = _clean_name(name, label='Item name')
     external_url = _clean_external_url(external_url)
-    main_image_url = _clean_optional_url(main_image_url)
+    spec = providers.provider_spec(subject)
+    if external_id and not providers.reference_is_valid(
+        spec, external_url, external_id
+    ):
+        raise ValidationError(
+            {'external_id': 'Choose an item from the search results.'}
+        )
+    main_image_url = _clean_optional_url(
+        main_image_url,
+        allowed_hosts=providers.image_hosts(spec),
+    )
     if Item.objects.filter(subject=subject, name__iexact=name).exists():
         raise ValidationError({'name': 'An item with that name already exists.'})
     with transaction.atomic():
@@ -689,31 +703,28 @@ def create_item(
     return item
 
 
-def _capitalise_words(value):
-    words = []
-    for word in value.split():
-        if word.isupper() and len(word) <= 3:
-            words.append(word)
-        elif word.islower() or word.isupper():
-            words.append(word.capitalize())
-        else:
-            words.append(word)
-    return ' '.join(words)
-
-
 def format_incomplete_item_name(name, suburb=''):
-    name = _capitalise_words(' '.join((name or '').split()))
-    suburb = _capitalise_words(' '.join((suburb or '').split()))
-    if name and suburb:
-        return f'{name}, {suburb}'
-    return name or suburb
+    """Backwards-compatible helper for the original Nominatim search field."""
+    return providers.format_incomplete_name(name, (suburb,))
 
 
-def create_incomplete_item(user, subject, name, suburb=''):
+def create_incomplete_item(user, subject, name, *field_values, **extra_fields):
     _require_authenticated(user)
     if subject.is_deleted:
         raise ValidationError('That subject has been deleted.')
-    name = format_incomplete_item_name(name, suburb)
+    if not providers.allows_incomplete(subject):
+        raise ValidationError(
+            'Incomplete items are not supported for this subject.'
+        )
+    spec = providers.provider_spec(subject)
+    if len(field_values) > len(spec.search_fields):
+        raise TypeError('Too many provider search fields were supplied.')
+    values = {
+        search_field.name: value
+        for search_field, value in zip(spec.search_fields, field_values)
+    }
+    values.update(extra_fields)
+    name = providers.incomplete_item_name(subject, name, values)
     if not name:
         raise ValidationError({'name': 'Item name is required.'})
     if len(name) > 200:
@@ -754,6 +765,21 @@ def update_item(user, item, name, external_url=None, external_id=None):
         external_url = _clean_external_url(external_url)
     if external_id is not None:
         external_id = (external_id or '')[:255]
+    if external_url is not None or external_id is not None:
+        candidate_url = (
+            external_url if external_url is not None else item.external_url
+        )
+        candidate_id = (
+            external_id if external_id is not None else item.external_id
+        )
+        if candidate_id and not providers.reference_is_valid(
+            providers.provider_spec(item.subject),
+            candidate_url,
+            candidate_id,
+        ):
+            raise ValidationError(
+                {'external_id': 'Choose an item from the search results.'}
+            )
     duplicate = (
         Item.objects.filter(subject=item.subject, name__iexact=name)
         .exclude(pk=item.pk)
@@ -1764,8 +1790,13 @@ def nav_context(request):
         if request.COOKIES.get('rateeverything_theme') == 'light'
         else 'dark'
     )
-    nav_subjects = Subject.objects.filter(is_deleted=False).order_by('name')
+    subjects = list(
+        Subject.objects.filter(is_deleted=False).order_by('name')
+    )
     return {
-        'nav_subjects': nav_subjects[: settings.SUBJECT_DISPLAY_LIMIT],
+        'nav_subjects': subjects[: settings.SUBJECT_DISPLAY_LIMIT],
+        'provider_links': providers.provider_links(
+            [subject.provider for subject in subjects if subject.provider]
+        ),
         'theme': theme,
     }

@@ -39,10 +39,6 @@ class UserProfile(SoftDeleteModel):
 
 
 class Subject(SoftDeleteModel):
-    class Provider(models.TextChoices):
-        TMDB = 'tmdb', 'TMDB (movies)'
-        NOMINATIM = 'nominatim', 'OpenStreetMap Nominatim (cafes)'
-
     name = models.CharField(max_length=100, unique=True)
     slug = models.SlugField(max_length=100, unique=True)
     description = models.TextField(blank=True)
@@ -51,8 +47,10 @@ class Subject(SoftDeleteModel):
     provider = models.CharField(
         max_length=30,
         blank=True,
-        choices=Provider.choices,
-        help_text='Subject-specific search provider used to find items.',
+        help_text=(
+            'Key of a provider registered in ratings.providers; used to '
+            'find and validate items.'
+        ),
     )
 
     class Meta:

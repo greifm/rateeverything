@@ -19,14 +19,16 @@
       {{ search_form.query.label_tag }}
       <div class="search-row">
         {{ search_form.query }}
-        {% if show_suburb %}
-          <label class="visually-hidden" for="{{ search_form.suburb.id_for_label }}">{{ search_form.suburb.label }}</label>
-          {{ search_form.suburb }}
-        {% endif %}
+        {% for field in search_form.extra_fields %}
+          <label class="visually-hidden" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+        {% endfor %}
         <button class="button" type="submit">Search</button>
       </div>
       {% if search_form.query.errors %}<div role="alert">{{ search_form.query.errors }}</div>{% endif %}
-      {% if show_suburb and search_form.suburb.errors %}<div role="alert">{{ search_form.suburb.errors }}</div>{% endif %}
+      {% for field in search_form.extra_fields %}
+        {% if field.errors %}<div role="alert">{{ field.errors }}</div>{% endif %}
+      {% endfor %}
     </div>
   </form>
 
@@ -47,7 +49,9 @@
             {% csrf_token %}
             <input type="hidden" name="token" value="{{ result.token }}">
             <input type="hidden" name="query" value="{{ query }}">
-            <input type="hidden" name="suburb" value="{{ suburb }}">
+            {% for name, value in search_values.items %}
+              <input type="hidden" name="{{ name }}" value="{{ value }}">
+            {% endfor %}
             <div class="field">
               <label for="id-name-{{ forloop.counter0 }}">Name</label>
               <input
@@ -82,7 +86,9 @@
       <form method="post" action="{% url 'ratings:item_create_incomplete' subject.slug %}">
         {% csrf_token %}
         <input type="hidden" name="query" value="{{ query }}">
-        <input type="hidden" name="suburb" value="{{ suburb }}">
+        {% for name, value in search_values.items %}
+          <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
         <button class="button" type="submit">CREATE INCOMPLETE ITEM</button>
       </form>
     </section>

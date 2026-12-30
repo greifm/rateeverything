@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import ValidationError as DjangoValidationError
 
-from . import services
+from . import providers, services
 from .models import (
     MAX_BANDS_PER_VERSION,
     MAX_WEIGHT,
@@ -14,7 +14,6 @@ from .models import (
     Item,
     RatingSystem,
     RatingSystemVersion,
-    Subject,
     UserProfile,
 )
 
@@ -79,26 +78,42 @@ class ItemSearchForm(forms.Form):
         max_length=200,
         label='Search',
         widget=forms.TextInput(
-            attrs={'placeholder': 'Search for a movie or cafe…'}
+            attrs={'placeholder': 'Search for an item…'}
         ),
     )
 
     def __init__(self, *args, subject=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if subject is not None and subject.provider == Subject.Provider.NOMINATIM:
-            self.fields['query'].label = 'Cafe name'
-            self.fields['query'].widget.attrs['placeholder'] = 'e.g. Lisa Cafe'
-            self.fields['suburb'] = forms.CharField(
-                max_length=200,
-                required=False,
-                label='Suburb',
+        self.extra_field_names = []
+        spec = providers.provider_spec(subject) if subject is not None else None
+        if spec is None:
+            return
+        self.fields['query'].label = spec.query_label
+        self.fields['query'].widget.attrs['placeholder'] = (
+            spec.query_placeholder
+        )
+        for search_field in spec.search_fields:
+            self.fields[search_field.name] = forms.CharField(
+                max_length=search_field.max_length,
+                required=search_field.required,
+                label=search_field.label,
                 widget=forms.TextInput(
-                    attrs={'placeholder': 'e.g. Brunswick'}
+                    attrs={'placeholder': search_field.placeholder}
                 ),
             )
-        else:
-            self.fields['query'].label = 'Movie title'
-            self.fields['query'].widget.attrs['placeholder'] = 'e.g. Jaws'
+            self.extra_field_names.append(search_field.name)
+
+    @property
+    def extra_fields(self):
+        return [self[name] for name in self.extra_field_names]
+
+    def search_values(self):
+        if not hasattr(self, 'cleaned_data'):
+            return {}
+        return {
+            name: self.cleaned_data.get(name, '')
+            for name in self.extra_field_names
+        }
 
 
 class ItemSelectForm(forms.Form):
@@ -106,12 +121,6 @@ class ItemSelectForm(forms.Form):
     token = forms.CharField(
         max_length=4000,
         widget=forms.HiddenInput,
-    )
-    query = forms.CharField(
-        max_length=200, required=False, widget=forms.HiddenInput
-    )
-    suburb = forms.CharField(
-        max_length=200, required=False, widget=forms.HiddenInput
     )
 
     def __init__(self, *args, subject=None, **kwargs):

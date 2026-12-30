@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
@@ -74,15 +76,16 @@ def _ensure_editor(user, owner_id):
         raise PermissionDenied
 
 
-def _search_results(request, subject, query, suburb=''):
+def _search_results(request, subject, query, search_values=None):
     if not query:
         return [], None
+    params = dict(search_values or {})
+    params['throttle_key'] = f'user:{request.user.pk}'
     try:
         results = providers.search_subject(
             subject,
             query,
-            suburb=suburb,
-            throttle_key=f'user:{request.user.pk}',
+            **params,
         )
     except providers.ProviderError as error:
         return [], str(error)
@@ -105,16 +108,16 @@ def _item_create_context(
     search_form,
     select_form,
     query,
-    suburb,
+    search_values,
     results,
     search_error,
 ):
     no_results = bool(query) and not results and not search_error
-    can_create_incomplete = (
-        no_results and subject.provider == Subject.Provider.NOMINATIM
-    )
+    can_create_incomplete = no_results and providers.allows_incomplete(subject)
     search_display_name = (
-        services.format_incomplete_item_name(query, suburb) if query else ''
+        providers.incomplete_item_name(subject, query, search_values)
+        if query
+        else ''
     )
     return {
         'subject': subject,
@@ -124,8 +127,7 @@ def _item_create_context(
         'results': results,
         'search_error': search_error,
         'query': query,
-        'suburb': suburb,
-        'show_suburb': 'suburb' in search_form.fields,
+        'search_values': search_values,
         'no_results': no_results,
         'can_create_incomplete': can_create_incomplete,
         'search_display_name': search_display_name,
@@ -577,6 +579,7 @@ def item_detail(request, pk):
                 item.created_by_id == request.user.pk or request.user.is_superuser
             ),
             'can_delete_item': services.user_can_delete(request.user),
+            'show_item_image': providers.supports_images(item.subject),
         },
     )
 
@@ -699,10 +702,10 @@ def item_create(request, slug):
         select_form = forms.ItemSelectForm(request.POST, subject=subject)
         search_form = forms.ItemSearchForm(request.POST, subject=subject)
         query = ''
-        suburb = ''
+        search_values = {}
         if search_form.is_valid():
             query = search_form.cleaned_data['query']
-            suburb = search_form.cleaned_data.get('suburb', '')
+            search_values = search_form.search_values()
         if select_form.is_valid():
             selected = select_form.selected_result
             try:
@@ -720,7 +723,7 @@ def item_create(request, slug):
                 messages.success(request, 'Item added.')
                 return redirect(item)
         results, search_error = _search_results(
-            request, subject, query, suburb
+            request, subject, query, search_values
         )
         return render(
             request,
@@ -731,7 +734,7 @@ def item_create(request, slug):
                 search_form,
                 select_form,
                 query,
-                suburb,
+                search_values,
                 results,
                 search_error,
             ),
@@ -739,11 +742,13 @@ def item_create(request, slug):
 
     search_form = forms.ItemSearchForm(request.GET or None, subject=subject)
     query = ''
-    suburb = ''
+    search_values = {}
     if search_form.is_valid():
         query = search_form.cleaned_data['query']
-        suburb = search_form.cleaned_data.get('suburb', '')
-    results, search_error = _search_results(request, subject, query, suburb)
+        search_values = search_form.search_values()
+    results, search_error = _search_results(
+        request, subject, query, search_values
+    )
     return render(
         request,
         'ratings/item_create.html',
@@ -753,7 +758,7 @@ def item_create(request, slug):
             search_form,
             forms.ItemSelectForm(subject=subject),
             query,
-            suburb,
+            search_values,
             results,
             search_error,
         ),
@@ -764,17 +769,17 @@ def item_create(request, slug):
 @require_POST
 def item_create_incomplete(request, slug):
     subject = _active_subject(slug)
-    if subject.provider != Subject.Provider.NOMINATIM:
+    if not providers.allows_incomplete(subject):
         raise Http404
     search_form = forms.ItemSearchForm(request.POST, subject=subject)
     target = reverse('ratings:item_create', kwargs={'slug': subject.slug})
     if not search_form.is_valid():
         messages.error(
-            request, 'Enter a cafe name (maximum 200 characters).'
+            request, 'Enter a search term (maximum 200 characters).'
         )
         return redirect(target)
     query = search_form.cleaned_data['query']
-    suburb = search_form.cleaned_data.get('suburb', '')
+    search_values = search_form.search_values()
     throttle_key = f'ratings:incomplete-item:{request.user.pk}'
     if cache.get(throttle_key):
         messages.error(
@@ -788,17 +793,15 @@ def item_create_incomplete(request, slug):
     )
     try:
         item = services.create_incomplete_item(
-            request.user, subject, query, suburb
+            request.user, subject, query, **search_values
         )
     except ValidationError as error:
         for message in error.messages:
             messages.error(request, message)
-        from urllib.parse import urlencode
-
         return redirect(
-            f'{target}?{urlencode({"query": query, "suburb": suburb})}'
+            f'{target}?{urlencode({"query": query, **search_values})}'
         )
-    messages.success(request, 'Incomplete cafe item created.')
+    messages.success(request, 'Incomplete item created.')
     return redirect(item)
 
 

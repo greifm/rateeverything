@@ -1,0 +1,30 @@
+# Copy this site block into the Caddyfile of an existing Caddy container.
+#
+# The Caddy container must also:
+#   - join the rateeverything-edge Docker network
+#   - mount the rateeverything-static volume at /srv/static (read-only)
+#
+# See deploy/README.md for the matching Compose fragments. Replace the
+# placeholder below with your hostname, or set RATEEVERYTHING_DOMAIN in the
+# existing Caddy container's environment.
+{$RATEEVERYTHING_DOMAIN:rate.ymir.xyz} {
+    encode zstd gzip
+
+    header {
+        -Server
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "same-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+    }
+
+    handle_path /static/* {
+        root * /srv/static
+        file_server
+        header Cache-Control "public, max-age=604800"
+    }
+
+    handle {
+        reverse_proxy rateeverything-web:8000
+    }
+}

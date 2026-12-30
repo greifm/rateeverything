@@ -8,9 +8,18 @@ resolve the remaining ambiguities for the first release.
 - Seed subjects **Movie** and **Cafe** with search providers **TMDB**
   (`https://www.themoviedb.org/`) and **OpenStreetMap Nominatim**
   (`https://www.openstreetmap.org/`). The superuser may change subjects or add
-  new subjects with a provider in admin. IMDb is deliberately not used: its
-  Conditions of Use prohibit robots/scraping without written consent and its
-  data is sold through AWS Data Exchange rather than offered as a free API.
+  new subjects with a registered provider in admin. IMDb is deliberately not
+  used: its Conditions of Use prohibit robots/scraping without written consent
+  and its data is sold through AWS Data Exchange rather than offered as a free
+  API.
+- Providers are declarative records in `ratings/providers.py`: each declares
+  its search endpoint and parser, extra search fields, client-facing labels,
+  allowed image hosts, canonical URL and provider-id patterns, throttle scope,
+  attribution/homepage, subject type, and whether it supports incomplete
+  items. Search forms, image URL validation and CSP image sources, footer
+  attribution, admin provider choices, and incomplete-item fallback read these
+  declarations. A new subject is a provider spec plus a seeded subject (with a
+  provider config setting if required), not new branches in views/templates.
 - Movie search uses the TMDB API with a `TMDB_API_KEY`; the app shows the
   required "uses TMDB and the TMDB APIs but is not endorsed, certified, or
   otherwise approved by TMDB" notice. Cafe search uses Nominatim with an
@@ -32,8 +41,8 @@ resolve the remaining ambiguities for the first release.
   that path in `Item.main_image_url`. This is a stored URL rather than a
   downloaded image copy, so the TMDB search API is only queried for the search
   itself and page views make no further API request. Missing poster paths leave
-  the field blank. Movie item pages display the image; cafe and incomplete items
-  do not.
+  the field blank. A provider declares `supports_images` and its image hosts;
+  currently Movie supports images and Cafe/incomplete items do not.
 - Item names are unique per subject after trimming and case-folding. Renaming
   is allowed for the item owner and is recorded in history. A qualifier creates
   a new item. The external reference is not editable from the item edit page.

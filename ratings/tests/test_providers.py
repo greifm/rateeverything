@@ -1,9 +1,10 @@
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 
-from ratings import providers
+from ratings import forms, providers, services
 from ratings.models import Subject
 
 
@@ -122,3 +123,159 @@ class ProviderTests(TestCase):
             providers.search_subject(
                 self.cafe, 'other user', throttle_key='user:2'
             )
+
+    def test_provider_specs_declare_search_and_validation_rules(self):
+        tmdb = providers.PROVIDERS['tmdb']
+        self.assertEqual(tmdb.name, 'TMDB')
+        self.assertEqual(tmdb.subject_type, 'movie')
+        self.assertEqual(
+            tmdb.endpoint, 'https://api.themoviedb.org/3/search/movie'
+        )
+        self.assertEqual(tmdb.image_hosts, ('image.tmdb.org',))
+        self.assertTrue(tmdb.supports_images)
+        self.assertFalse(tmdb.allows_incomplete)
+        self.assertTrue(
+            providers.reference_is_valid(
+                tmdb,
+                'https://www.themoviedb.org/movie/550',
+                '550',
+            )
+        )
+        self.assertFalse(
+            providers.reference_is_valid(
+                tmdb,
+                'https://example.com/movie/550',
+                '550',
+            )
+        )
+        self.assertFalse(
+            providers.reference_is_valid(
+                tmdb,
+                'https://www.themoviedb.org/movie/550',
+                'not-a-number',
+            )
+        )
+
+        nominatim = providers.PROVIDERS['nominatim']
+        self.assertEqual(nominatim.subject_type, 'cafe')
+        self.assertEqual(
+            nominatim.endpoint,
+            'https://nominatim.openstreetmap.org/search',
+        )
+        self.assertEqual(nominatim.search_fields[0].name, 'suburb')
+        self.assertEqual(nominatim.image_hosts, ())
+        self.assertTrue(nominatim.allows_incomplete)
+        self.assertEqual(
+            providers.csp_image_sources(),
+            ('https://image.tmdb.org', 'data:'),
+        )
+        self.assertTrue(
+            providers.image_url_is_allowed(
+                tmdb, 'https://image.tmdb.org/t/p/w185/poster.jpg'
+            )
+        )
+        self.assertFalse(
+            providers.image_url_is_allowed(
+                tmdb, 'http://image.tmdb.org/t/p/w185/poster.jpg'
+            )
+        )
+        self.assertFalse(
+            providers.image_url_is_allowed(
+                nominatim, 'https://image.tmdb.org/t/p/w185/poster.jpg'
+            )
+        )
+        self.assertEqual(
+            providers.provider_links(
+                ['nominatim', 'tmdb', 'tmdb', 'unknown']
+            )[0]['key'],
+            'tmdb',
+        )
+
+    def test_search_form_fields_come_from_provider_spec(self):
+        movie_form = forms.ItemSearchForm(subject=self.movie)
+        self.assertEqual(movie_form.fields['query'].label, 'Movie title')
+        self.assertEqual(movie_form.extra_fields, [])
+        cafe_form = forms.ItemSearchForm(subject=self.cafe)
+        self.assertEqual(cafe_form.fields['query'].label, 'Cafe name')
+        self.assertEqual(
+            [field.name for field in cafe_form.extra_fields], ['suburb']
+        )
+
+    def test_new_provider_only_needs_a_spec_and_subject(self):
+        def build_params(query, limit, values):
+            return {
+                'q': query,
+                'region': values.get('region', ''),
+                'limit': limit,
+            }
+
+        def parse_results(data, limit):
+            return data[:limit]
+
+        spec = providers.ProviderSpec(
+            key='example',
+            name='Example Books',
+            subject_type='book',
+            endpoint='https://catalog.example.test/search',
+            query_label='Book title',
+            query_placeholder='e.g. Dune',
+            external_url_pattern=r'https://catalog\.example\.test/book/\d+',
+            external_id_pattern=r'\d+',
+            build_params=build_params,
+            parse_results=parse_results,
+            attribution='Example Books attribution.',
+            homepage='https://catalog.example.test/',
+            search_fields=(
+                providers.SearchField(name='region', label='Region'),
+            ),
+            image_hosts=('covers.example.test',),
+            supports_images=True,
+            allows_incomplete=True,
+            incomplete_name_fields=('region',),
+        )
+        with patch.dict(providers.PROVIDERS, {'example': spec}):
+            subject = Subject.objects.create(
+                name='Book',
+                slug='book',
+                external_database_name='Example Books',
+                provider='example',
+            )
+            form = forms.ItemSearchForm(subject=subject)
+            self.assertEqual(form.fields['query'].label, 'Book title')
+            self.assertEqual(
+                [field.name for field in form.extra_fields], ['region']
+            )
+            payload = [
+                {
+                    'name': 'Dune',
+                    'external_url': 'https://catalog.example.test/book/1',
+                    'external_id': '1',
+                    'subtitle': '1965 · book',
+                    'image_url': 'https://covers.example.test/dune.jpg',
+                },
+                {
+                    'name': 'Not Canonical',
+                    'external_url': 'https://example.com/book/2',
+                    'external_id': '2',
+                },
+            ]
+            with patch(
+                'ratings.providers._http_get_json', return_value=payload
+            ) as fetched:
+                results = providers.search_subject(
+                    subject, 'Dune', region='WA'
+                )
+            self.assertEqual(results[0]['external_id'], '1')
+            self.assertEqual(len(results), 1)
+            self.assertIn('q=Dune', fetched.call_args.args[0])
+            self.assertIn('region=WA', fetched.call_args.args[0])
+            self.assertIn(
+                'https://covers.example.test',
+                providers.csp_image_sources(),
+            )
+            user = get_user_model().objects.create_user('provider-user')
+            item = services.create_incomplete_item(
+                user, subject, 'dune', 'WA'
+            )
+            self.assertEqual(item.name, 'Dune, WA')
+            self.assertTrue(item.is_incomplete)

@@ -1,0 +1,22 @@
+# Add these settings to the service that runs your existing Caddy container.
+# This is an overlay fragment, not a complete stack. If your Caddy service is
+# not named "caddy", change the service key and keep its existing settings.
+#
+# Start the RateEverything stack (without the bundled-caddy profile) first:
+# it creates the rateeverything-edge network and rateeverything-static volume.
+services:
+  caddy:
+    volumes:
+      - rateeverything-static:/srv/static:ro
+    networks:
+      - rateeverything-edge
+
+volumes:
+  rateeverything-static:
+    external: true
+    name: rateeverything-static
+
+networks:
+  rateeverything-edge:
+    external: true
+    name: rateeverything-edge
