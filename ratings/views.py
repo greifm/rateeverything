@@ -483,16 +483,7 @@ def item_detail(request, pk):
     ]
     user_overall_rows.sort(key=lambda row: row['overall'], reverse=True)
 
-    primary_form = None
-    current_primary = None
     user_lists = []
-    if request.user.is_authenticated and categories:
-        primary_form = forms.PrimaryCategoryForm(
-            subject=item.subject,
-            user=request.user,
-            categories=category_queryset,
-        )
-        current_primary = services.get_primary_category(request.user, item.subject)
     if request.user.is_authenticated:
         from lists.models import UserList
 
@@ -511,8 +502,6 @@ def item_detail(request, pk):
             'rating_rows': rating_rows,
             'summary': summary,
             'user_overall_rows': user_overall_rows,
-            'primary_form': primary_form,
-            'current_primary': current_primary,
             'user_lists': user_lists,
             'can_edit_item': request.user.is_authenticated
             and (

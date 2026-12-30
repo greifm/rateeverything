@@ -132,24 +132,6 @@
     </section>
 
     <aside>
-      {% if user.is_authenticated and primary_form %}
-        <section class="panel">
-          <h2>Your overall category</h2>
-          <p class="meta">Applies to your {{ item.subject.name }} ratings across items.</p>
-          {% if current_primary %}
-            <p>Current: <strong>{{ current_primary.name }}</strong></p>
-          {% else %}
-            <p class="meta">No primary category chosen; your weighted category summary is used as your overall.</p>
-          {% endif %}
-          <form method="post" action="{% url 'ratings:set_primary' item.subject.slug %}">
-            {% csrf_token %}
-            <input type="hidden" name="next" value="{{ request.path }}">
-            {{ primary_form.as_p }}
-            <button class="button" type="submit">SAVE PRIMARY</button>
-          </form>
-        </section>
-      {% endif %}
-
       {% if user.is_authenticated %}
         <section class="panel">
           <h2>Lists</h2>

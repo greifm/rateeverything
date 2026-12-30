@@ -790,7 +790,7 @@ class CategoryAcceptanceViewTests(AppTestCase):
             ['Acting'],
         )
 
-    def test_item_page_links_to_categories_and_keeps_primary_form(self):
+    def test_item_page_links_to_categories_and_has_no_primary_form(self):
         services.accept_category(self.bob, self.acting)
         self.client.force_login(self.bob)
         response = self.client.get(self.jaws.get_absolute_url())
@@ -799,13 +799,9 @@ class CategoryAcceptanceViewTests(AppTestCase):
             reverse('ratings:subject_categories', args=['movie']),
         )
         self.assertContains(response, 'ADD CATEGORIES')
-        form = response.context['primary_form']
-        self.assertIsNotNone(form)
-        self.assertEqual(
-            list(form.fields['category'].queryset.values_list('name', flat=True)),
-            ['Acting'],
-        )
-        self.assertContains(response, 'SAVE PRIMARY')
+        self.assertNotIn('primary_form', response.context)
+        self.assertNotContains(response, 'SAVE PRIMARY')
+        self.assertNotContains(response, 'Your overall category')
 
     def test_item_page_hides_ratings_for_unaccepted_categories(self):
         services.create_rating(
