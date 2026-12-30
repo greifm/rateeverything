@@ -35,13 +35,38 @@ class PublicViewTests(AppTestCase):
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
 
-    def test_theme_toggle_and_persistence_markup(self):
+    def test_theme_toggle_markup(self):
         response = self.client.get(reverse('ratings:home'))
-        self.assertContains(response, 'id="theme-toggle"')
-        self.assertContains(response, 'class="to-light"')
-        self.assertContains(response, 'class="to-dark"')
-        self.assertContains(response, 'rateeverything-theme')
-        self.assertContains(response, 'data-theme')
+        self.assertContains(response, 'data-theme="dark"')
+        self.assertContains(response, reverse('ratings:toggle_theme'))
+        self.assertContains(response, 'class="theme-toggle"')
+        self.assertContains(response, 'class="icon-sun"')
+        self.assertContains(response, 'class="icon-moon"')
+        self.assertContains(response, 'Switch to light mode')
+
+    def test_theme_toggle_view_sets_cookie_and_renders_light_theme(self):
+        home_url = reverse('ratings:home')
+        response = self.client.post(
+            reverse('ratings:toggle_theme'), {'next': home_url}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], home_url)
+        self.assertEqual(
+            response.cookies['rateeverything_theme'].value, 'light'
+        )
+        self.assertTrue(response.cookies['rateeverything_theme']['httponly'])
+        response = self.client.get(home_url)
+        self.assertContains(response, 'data-theme="light"')
+        self.assertContains(response, 'Switch to dark mode')
+        response = self.client.post(
+            reverse('ratings:toggle_theme'), {'next': home_url}
+        )
+        self.assertEqual(
+            response.cookies['rateeverything_theme'].value, 'dark'
+        )
+        response = self.client.get(home_url)
+        self.assertContains(response, 'data-theme="dark"')
+        self.assertContains(response, 'Switch to light mode')
 
     def test_external_reference_url_is_not_rendered(self):
         item = services.create_item(

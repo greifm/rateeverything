@@ -430,24 +430,29 @@ h3 { color: var(--green); font-size: 1.05rem; margin-bottom: 0.4rem; }
   .header-inner { justify-content: flex-start; }
 }
 
-/* Theme toggle: dark is the default 80s terminal look. */
+/* Theme toggle: minimalist sun/moon icon button. */
+.theme-toggle-form { display: inline; margin: 0; }
 .theme-toggle {
-  background: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
   border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
   color: var(--ink-dim);
-  font: inherit;
-  font-size: 0.78rem;
-  letter-spacing: 0.06em;
-  padding: 0.18rem 0.5rem;
   cursor: pointer;
 }
 .theme-toggle:hover {
   color: var(--red);
   border-color: var(--red);
 }
-.theme-toggle .to-dark { display: none; }
-[data-theme="light"] .theme-toggle .to-light { display: none; }
-[data-theme="light"] .theme-toggle .to-dark { display: inline; }
+.theme-toggle svg { width: 1rem; height: 1rem; display: block; }
+.theme-toggle .icon-moon { display: none; }
+[data-theme="light"] .theme-toggle .icon-sun { display: none; }
+[data-theme="light"] .theme-toggle .icon-moon { display: block; }
 
 /* Light mode: modern cyberpunk, dropping the 80s computing aesthetic. */
 :root[data-theme="light"] {
@@ -703,12 +708,8 @@ h3 { color: var(--green); font-size: 1.05rem; margin-bottom: 0.4rem; }
 [data-theme="light"] .crumbs a::before,
 [data-theme="light"] .crumbs a::after { content: none; }
 [data-theme="light"] .theme-toggle {
-  border-radius: 999px;
   border-color: var(--line-bright);
   color: var(--line-bright);
-  padding: 0.2rem 0.65rem;
-  letter-spacing: 0;
-  font-size: 0.8rem;
 }
 [data-theme="light"] .theme-toggle:hover {
   background: linear-gradient(90deg, var(--red), var(--line-bright));

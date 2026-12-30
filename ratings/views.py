@@ -219,6 +219,21 @@ def recent_activity_fragment(request):
     )
 
 
+@require_POST
+def toggle_theme(request):
+    current = request.COOKIES.get('rateeverything_theme', 'dark')
+    new_theme = 'dark' if current == 'light' else 'light'
+    response = redirect(_safe_next(request, reverse('ratings:home')))
+    response.set_cookie(
+        'rateeverything_theme',
+        new_theme,
+        max_age=365 * 24 * 60 * 60,
+        samesite='Lax',
+        httponly=True,
+    )
+    return response
+
+
 def summary(request):
     from lists import services as list_services
     from lists.models import ListItem, UserList
