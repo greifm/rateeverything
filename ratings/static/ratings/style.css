@@ -468,7 +468,7 @@ h3 { color: var(--green); font-size: 1.05rem; margin-bottom: 0.4rem; }
 
 /* Light mode: modern cyberpunk, dropping the 80s computing aesthetic. */
 :root[data-theme="light"] {
-  --bg: #f4f1ff;
+  --bg: #f5f8ff;
   --bg-panel: #ffffff;
   --bg-soft: #f0ebff;
   --ink: #1a1230;
@@ -489,10 +489,22 @@ h3 { color: var(--green); font-size: 1.05rem; margin-bottom: 0.4rem; }
 [data-theme="light"] body {
   background-color: var(--bg);
   background-image:
-    radial-gradient(circle at 12% -10%, rgba(192, 38, 126, 0.14), transparent 42%),
-    radial-gradient(circle at 88% 0, rgba(0, 111, 158, 0.14), transparent 40%),
-    linear-gradient(135deg, #f8f5ff, #eef8ff 55%, #fff2fc);
+    repeating-linear-gradient(
+      118deg,
+      rgba(124, 58, 237, 0.045) 0 1px,
+      transparent 1px 22px
+    ),
+    linear-gradient(
+      115deg,
+      transparent 12%,
+      rgba(255, 42, 157, 0.08) 28%,
+      transparent 44%
+    ),
+    radial-gradient(circle at 88% -8%, rgba(255, 42, 157, 0.18), transparent 32%),
+    radial-gradient(circle at 4% 102%, rgba(0, 194, 255, 0.22), transparent 36%),
+    linear-gradient(180deg, #fff8fe 0%, #f1fbff 55%, #f7f2ff 100%);
   background-attachment: fixed;
+  background-repeat: no-repeat;
   text-shadow: none;
   letter-spacing: 0.005em;
 }
