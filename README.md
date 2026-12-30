@@ -82,8 +82,8 @@ Product requirements and build assumptions live in
   (user rating, average, difference), recent ratings, recent activity, and
   their lists.
 - An advanced sortable item table with subject filtering and columns for item,
-  subject, my rating, average rating, difference, rating count, and last
-  activity.
+  subject, my rating, average rating, difference, external rating, external
+  difference, rating count, and last activity.
 - Copy any category or rating system with "Reimplemented from {username}"
   attribution; only creators can edit their content. Deleting items, categories,
   and rating systems is restricted to members of the `Content Admins` group
@@ -228,6 +228,8 @@ owns everything provider-specific:
 - `query_label`, `query_placeholder`, and `search_fields` for the search form;
 - `external_url_pattern` and `external_id_pattern` for canonical references;
 - `image_hosts` and `supports_images` for item images and the CSP image list;
+- `external_rating` and its scale/extractor for provider ratings, if the
+  provider exposes one;
 - `attribution`, `homepage`, and footer text;
 - `subject_type`, `config_setting`, and rate-limit fields; and
 - `allows_incomplete` and `incomplete_name_fields` for the no-results fallback.
@@ -272,6 +274,23 @@ Seed the new subject through the Django admin or a migration, with a unique
 name/slug and the chosen provider key. See `ratings/providers.py` for the TMDB
 and Nominatim specs as working examples.
 
+Providers that expose a per-item rating also declare an `ExternalRatingSource`
+with the provider's raw rating scale, an optional details endpoint, and an
+extractor. Their result parser includes the raw rating as `external_rating`;
+the registry normalizes it using the declared scale. Search results and items
+store the normalized value as a nullable
+0.00–1.00 fraction; providers without a rating source leave the item value
+null. TMDB uses `vote_average` (0–10, ignored when `vote_count` is zero), so a
+7.4 becomes `0.74`. Existing items can be populated or refreshed with:
+
+```bash
+uv run python manage.py refresh_external_ratings
+```
+
+The advanced item table displays the external rating as a percentage and an
+external difference defined as the site's cross-user average minus the
+external rating.
+
 ## Common commands
 
 ```bash
@@ -280,6 +299,7 @@ uv run python manage.py test
 uv run python manage.py makemigrations
 uv run python manage.py migrate
 uv run python manage.py runserver
+uv run python manage.py refresh_external_ratings
 UAT_PASSWORD='choose-a-strong-password' uv run python manage.py seed_uat
 ```
 

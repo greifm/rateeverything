@@ -380,6 +380,7 @@ class Command(BaseCommand):
             result['external_url'],
             result.get('external_id', ''),
             result.get('image_url', ''),
+            result.get('external_rating'),
         )
 
     def _ensure_category(self, creator, subject, name, weight, description=''):

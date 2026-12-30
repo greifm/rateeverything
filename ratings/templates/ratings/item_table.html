@@ -4,7 +4,7 @@
 {% block content %}
   <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:home' %}">Home</a> / Advanced table</nav>
   <h1>Advanced item table</h1>
-  <p>Compare your overall rating with the community average. Click a column heading to sort.</p>
+  <p>Compare your overall rating with the community average and, where available, the provider's rating. Click a column heading to sort.</p>
   <p class="meta">
     Filter:
     <a href="{% url 'ratings:item_table' %}"{% if not subject_filter %} aria-current="true"{% endif %}>All</a>
@@ -23,6 +23,8 @@
         <th scope="col" aria-sort="{% if sort == 'my' %}{{ sort_aria }}{% else %}none{% endif %}"><a href="?sort=my&dir={{ sort_links.my }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">My rating{% if sort == 'my' %} <span aria-hidden="true">{{ sort_marker }}</span>{% endif %}</a></th>
         <th scope="col" aria-sort="{% if sort == 'average' %}{{ sort_aria }}{% else %}none{% endif %}"><a href="?sort=average&dir={{ sort_links.average }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">Average{% if sort == 'average' %} <span aria-hidden="true">{{ sort_marker }}</span>{% endif %}</a></th>
         <th scope="col" aria-sort="{% if sort == 'difference' %}{{ sort_aria }}{% else %}none{% endif %}"><a href="?sort=difference&dir={{ sort_links.difference }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">Difference{% if sort == 'difference' %} <span aria-hidden="true">{{ sort_marker }}</span>{% endif %}</a></th>
+        <th scope="col" aria-sort="{% if sort == 'external_rating' %}{{ sort_aria }}{% else %}none{% endif %}"><a href="?sort=external_rating&dir={{ sort_links.external_rating }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">External rating{% if sort == 'external_rating' %} <span aria-hidden="true">{{ sort_marker }}</span>{% endif %}</a></th>
+        <th scope="col" aria-sort="{% if sort == 'external_difference' %}{{ sort_aria }}{% else %}none{% endif %}"><a href="?sort=external_difference&dir={{ sort_links.external_difference }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">External difference{% if sort == 'external_difference' %} <span aria-hidden="true">{{ sort_marker }}</span>{% endif %}</a></th>
         <th scope="col" aria-sort="{% if sort == 'ratings' %}{{ sort_aria }}{% else %}none{% endif %}"><a href="?sort=ratings&dir={{ sort_links.ratings }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">Ratings{% if sort == 'ratings' %} <span aria-hidden="true">{{ sort_marker }}</span>{% endif %}</a></th>
         <th scope="col" aria-sort="{% if sort == 'activity' %}{{ sort_aria }}{% else %}none{% endif %}"><a href="?sort=activity&dir={{ sort_links.activity }}{% if subject_filter %}&subject={{ subject_filter.slug }}{% endif %}">Last activity{% if sort == 'activity' %} <span aria-hidden="true">{{ sort_marker }}</span>{% endif %}</a></th>
       </tr>
@@ -35,14 +37,16 @@
           <td>{% if row.my_rating is not None %}{{ row.my_rating|percent }}{% else %}—{% endif %}</td>
           <td>{% if row.average is not None %}{{ row.average|percent }}{% else %}—{% endif %}</td>
           <td>{% if row.difference is not None %}{{ row.difference|signed_percent }}{% else %}—{% endif %}</td>
+          <td>{% if row.external_rating is not None %}{{ row.external_rating|percent }}{% else %}—{% endif %}</td>
+          <td>{% if row.external_difference is not None %}{{ row.external_difference|signed_percent }}{% else %}—{% endif %}</td>
           <td>{{ row.rating_count }}</td>
           <td>{{ row.last_activity|date:"Y-m-d H:i" }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="7">No items yet.</td></tr>
+        <tr><td colspan="9">No items yet.</td></tr>
       {% endfor %}
     </tbody>
   </table>
   {% include "ratings/_pagination.html" with page_obj=page_obj page_param='page' %}
-  <p class="meta">My rating is your overall normalised score for the item; Average is the cross-user mean; Difference = my rating − average. Rows with no value sort last.</p>
+  <p class="meta">My rating is your overall normalised score for the item; Average is the cross-user mean; Difference = my rating − average. External rating is the provider's normalised score; External difference = average − external rating. Rows with no value sort last.</p>
 {% endblock %}

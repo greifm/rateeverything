@@ -221,7 +221,29 @@ def _clean_optional_url(
     return value
 
 
-def sign_item_result(subject, external_url, external_id='', main_image_url=''):
+def _clean_normalized_external_rating(value):
+    if value in (None, ''):
+        return None
+    try:
+        rating = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValidationError(
+            {'external_rating': 'The external rating is invalid.'}
+        )
+    if not rating.is_finite() or rating < 0 or rating > 1:
+        raise ValidationError(
+            {'external_rating': 'The external rating must be between 0 and 1.'}
+        )
+    return rating.quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
+
+
+def sign_item_result(
+    subject,
+    external_url,
+    external_id='',
+    main_image_url='',
+    external_rating=None,
+):
     """Return a short-lived signed token for a provider search result."""
     return signing.dumps(
         {
@@ -229,6 +251,9 @@ def sign_item_result(subject, external_url, external_id='', main_image_url=''):
             'external_url': external_url or '',
             'external_id': external_id or '',
             'main_image_url': main_image_url or '',
+            'external_rating': (
+                '' if external_rating is None else str(external_rating)
+            ),
         },
         salt=ITEM_SELECTION_SALT,
     )
@@ -253,6 +278,12 @@ def verify_item_result(token, subject):
         key: payload.get(key, '')
         for key in ('external_url', 'external_id', 'main_image_url')
     }
+    rating = payload.get('external_rating', '')
+    if rating is None:
+        rating = ''
+    if not isinstance(rating, str):
+        raise ValidationError('Choose an item from the search results.')
+    values['external_rating'] = rating
     if not all(isinstance(value, str) for value in values.values()):
         raise ValidationError('Choose an item from the search results.')
     return values
@@ -663,6 +694,7 @@ def create_item(
     external_url,
     external_id='',
     main_image_url='',
+    external_rating=None,
 ):
     _require_authenticated(user)
     if subject.is_deleted:
@@ -680,6 +712,14 @@ def create_item(
         main_image_url,
         allowed_hosts=providers.image_hosts(spec),
     )
+    if (
+        external_id
+        and spec is not None
+        and spec.external_rating is not None
+    ):
+        external_rating = _clean_normalized_external_rating(external_rating)
+    else:
+        external_rating = None
     if Item.objects.filter(subject=subject, name__iexact=name).exists():
         raise ValidationError({'name': 'An item with that name already exists.'})
     with transaction.atomic():
@@ -689,6 +729,7 @@ def create_item(
             external_url=external_url,
             external_id=(external_id or '')[:255],
             main_image_url=main_image_url,
+            external_rating=external_rating,
             created_by=user,
         )
         record_event(

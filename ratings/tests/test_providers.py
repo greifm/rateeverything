@@ -1,3 +1,4 @@
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -36,6 +37,8 @@ class ProviderTests(TestCase):
                     'original_title': 'Fight Club',
                     'release_date': '1999-10-15',
                     'poster_path': '/poster.jpg',
+                    'vote_average': 8.1,
+                    'vote_count': 1000,
                 }
             ]
         }
@@ -51,6 +54,7 @@ class ProviderTests(TestCase):
             result['image_url'],
             'https://image.tmdb.org/t/p/w185/poster.jpg',
         )
+        self.assertEqual(result['external_rating'], Decimal('0.81'))
 
     def test_nominatim_search_parses_results(self):
         payload = [
@@ -71,6 +75,7 @@ class ProviderTests(TestCase):
         self.assertEqual(result['external_id'], 'node/123')
         self.assertEqual(result['address'], 'Lisa Cafe, Brunswick, Victoria, Australia')
         self.assertEqual(result['subtitle'], 'Lisa Cafe, Brunswick, Victoria, Australia')
+        self.assertIsNone(result['external_rating'])
 
     def test_nominatim_combines_name_and_suburb_in_query(self):
         from django.conf import settings
@@ -134,6 +139,8 @@ class ProviderTests(TestCase):
         self.assertEqual(tmdb.image_hosts, ('image.tmdb.org',))
         self.assertTrue(tmdb.supports_images)
         self.assertFalse(tmdb.allows_incomplete)
+        self.assertEqual(tmdb.external_rating.max_value, Decimal('10'))
+        self.assertIsNotNone(tmdb.external_rating.extract)
         self.assertTrue(
             providers.reference_is_valid(
                 tmdb,
@@ -165,6 +172,7 @@ class ProviderTests(TestCase):
         self.assertEqual(nominatim.search_fields[0].name, 'suburb')
         self.assertEqual(nominatim.image_hosts, ())
         self.assertTrue(nominatim.allows_incomplete)
+        self.assertIsNone(nominatim.external_rating)
         self.assertEqual(
             providers.csp_image_sources(),
             ('https://image.tmdb.org', 'data:'),
@@ -190,6 +198,54 @@ class ProviderTests(TestCase):
             )[0]['key'],
             'tmdb',
         )
+        self.assertTrue(providers.supports_external_rating(self.movie))
+        self.assertFalse(providers.supports_external_rating(self.cafe))
+
+    def test_tmdb_external_rating_requires_votes(self):
+        payload = {
+            'results': [
+                {
+                    'id': 550,
+                    'title': 'Unreleased',
+                    'release_date': '2030-01-01',
+                    'vote_average': 0,
+                    'vote_count': 0,
+                }
+            ]
+        }
+        with patch('ratings.providers._http_get_json', return_value=payload):
+            results = providers.search_subject(self.movie, 'Unreleased')
+        self.assertIsNone(results[0]['external_rating'])
+
+    def test_fetch_external_rating_uses_provider_details(self):
+        with patch(
+            'ratings.providers._http_get_json',
+            return_value={'vote_average': 7.2, 'vote_count': 12},
+        ) as fetched:
+            rating = providers.fetch_external_rating(self.movie, '550')
+        self.assertEqual(rating, Decimal('0.72'))
+        url = fetched.call_args.args[0]
+        self.assertIn('/movie/550', url)
+        self.assertIn('api_key=test-key', url)
+
+    def test_fetch_external_rating_skips_unsupported_provider(self):
+        with patch('ratings.providers._http_get_json') as fetched:
+            self.assertIsNone(
+                providers.fetch_external_rating(self.cafe, 'node/123')
+            )
+        fetched.assert_not_called()
+
+    def test_normalize_external_rating_bounds(self):
+        tmdb = providers.PROVIDERS['tmdb']
+        self.assertEqual(
+            providers.normalize_external_rating(tmdb, '7.4'),
+            Decimal('0.74'),
+        )
+        for value in ('', None, '-1', '11', 'not-a-number'):
+            with self.subTest(value=value):
+                self.assertIsNone(
+                    providers.normalize_external_rating(tmdb, value)
+                )
 
     def test_search_form_fields_come_from_provider_spec(self):
         movie_form = forms.ItemSearchForm(subject=self.movie)

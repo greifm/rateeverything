@@ -30,6 +30,12 @@ resolve the remaining ambiguities for the first release.
   shows the URL as a link labelled with the provider name; the provider id is
   not rendered separately. Results are not cached (Nominatim forbids it), and
   the reference may be reused by multiple items.
+- Providers may declare an optional queryable external rating source and raw
+  scale. TMDB exposes a 0–10 `vote_average` (ignored when `vote_count` is
+  zero); the app stores it normalized to a 0–1 fraction rounded to two
+  decimals, with null when the provider has no rating or the item has no
+  votes. Nominatim has no rating, so its items remain null. The stored value is
+  refreshed from the provider by a management command, not on page views.
 - Cafe searches with no results offer an incomplete-item fallback for signed-in
   users. The name is built from the searched cafe name and optional suburb,
   with all-lowercase or all-uppercase words title-cased (short all-caps words
@@ -152,10 +158,12 @@ resolve the remaining ambiguities for the first release.
   rating count, and difference (user score minus average); the user's lists;
   the 10 most recent active ratings; and the 10 most recent public events.
 - The advanced item table is public and sortable by item, subject, my rating,
-  average, difference, rating count, or last activity, optionally filtered by
-  subject. "My rating" and "difference" require a signed-in user; missing
-  values sort last. The difference is the signed-in user's overall minus the
-  cross-user average.
+  average, difference, external rating, external difference, rating count, or
+  last activity, optionally filtered by subject. "My rating" and "difference"
+  require a signed-in user; missing values sort last. The difference is the
+  signed-in user's overall minus the cross-user average. The external
+  difference is the cross-user average minus the provider's normalized
+  external rating.
 
 ## Listing limits and pagination
 

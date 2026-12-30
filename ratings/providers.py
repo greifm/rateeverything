@@ -5,6 +5,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Callable, Mapping
 
 from django.conf import settings
@@ -51,6 +52,17 @@ class SearchField:
 
 
 @dataclass(frozen=True)
+class ExternalRatingSource:
+    """How a provider exposes a per-item external rating."""
+
+    max_value: Decimal
+    endpoint: str = ''
+    extract: Callable[[Any], Any] | None = None
+    build_params: Callable[[], Mapping[str, str]] | None = None
+    build_headers: Callable[[], Mapping[str, str]] | None = None
+
+
+@dataclass(frozen=True)
 class ProviderSpec:
     """Everything needed to search, validate, and credit a subject provider.
 
@@ -69,7 +81,7 @@ class ProviderSpec:
     external_url_pattern: str
     external_id_pattern: str
     build_params: Callable[[str, int, Mapping[str, str]], Mapping[str, str]]
-    parse_results: Callable[[Any, int], list[dict[str, str]]]
+    parse_results: Callable[[Any, int], list[dict[str, Any]]]
     attribution: str = ''
     homepage: str = ''
     build_headers: Callable[[Mapping[str, str]], Mapping[str, str]] | None = None
@@ -86,6 +98,7 @@ class ProviderSpec:
     footer_url: str = ''
     footer_link_text: str = ''
     footer_attribution_suffix: str = ''
+    external_rating: ExternalRatingSource | None = None
 
 
 def _tmdb_params(query, limit, values):
@@ -96,6 +109,25 @@ def _tmdb_params(query, limit, values):
         'language': 'en-US',
         'page': 1,
     }
+
+
+def _tmdb_rating_params():
+    return {
+        'api_key': settings.TMDB_API_KEY,
+        'language': 'en-US',
+    }
+
+
+def _tmdb_extract_rating(data):
+    if not isinstance(data, dict):
+        return None
+    try:
+        vote_count = int(data.get('vote_count') or 0)
+    except (TypeError, ValueError):
+        return None
+    if vote_count <= 0:
+        return None
+    return data.get('vote_average')
 
 
 def _parse_tmdb_results(data, limit):
@@ -120,6 +152,7 @@ def _parse_tmdb_results(data, limit):
                 'external_id': str(movie_id),
                 'subtitle': f'{year or "unknown year"} · movie',
                 'image_url': image_url,
+                'external_rating': _tmdb_extract_rating(movie),
             }
         )
     return results
@@ -198,6 +231,12 @@ TMDB = ProviderSpec(
     homepage='https://www.themoviedb.org/',
     image_hosts=('image.tmdb.org',),
     supports_images=True,
+    external_rating=ExternalRatingSource(
+        max_value=Decimal('10'),
+        endpoint='https://api.themoviedb.org/3/movie/{external_id}',
+        build_params=_tmdb_rating_params,
+        extract=_tmdb_extract_rating,
+    ),
     config_setting='TMDB_API_KEY',
     rate_limit_scope='tmdb',
     rate_limit_setting='PROVIDER_THROTTLE_SECONDS',
@@ -371,6 +410,27 @@ def _validate_result(spec, result):
     return reference_is_valid(spec, external_url, external_id)
 
 
+def normalize_external_rating(spec, value):
+    """Normalize a provider's raw rating to a nullable 0..1 fraction."""
+    source = spec.external_rating if spec else None
+    if source is None or value is None or value == '':
+        return None
+    try:
+        rating = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if (
+        not rating.is_finite()
+        or rating < 0
+        or source.max_value <= 0
+        or rating > source.max_value
+    ):
+        return None
+    return (rating / source.max_value).quantize(
+        Decimal('0.01'), rounding=ROUND_HALF_UP
+    )
+
+
 def _clean_result(spec, result):
     cleaned = dict(result)
     for key in (
@@ -387,6 +447,9 @@ def _clean_result(spec, result):
         spec, cleaned['image_url']
     ):
         cleaned['image_url'] = ''
+    cleaned['external_rating'] = normalize_external_rating(
+        spec, result.get('external_rating')
+    )
     return cleaned
 
 
@@ -431,6 +494,7 @@ def provider_info(subject):
         'configured': configured(spec),
         'allows_incomplete': spec.allows_incomplete,
         'supports_images': spec.supports_images,
+        'supports_external_rating': spec.external_rating is not None,
     }
 
 
@@ -442,6 +506,38 @@ def allows_incomplete(subject):
 def supports_images(subject):
     spec = provider_spec(subject)
     return bool(spec and spec.supports_images and spec.image_hosts)
+
+
+def supports_external_rating(subject):
+    spec = provider_spec(subject)
+    return bool(spec and spec.external_rating is not None)
+
+
+def fetch_external_rating(subject, external_id):
+    """Fetch and normalize the provider's current rating for an item."""
+    spec = get_provider(subject)
+    source = spec.external_rating
+    if source is None or not external_id:
+        return None
+    if not configured(spec):
+        raise ProviderError(_config_error(spec))
+    if not source.endpoint:
+        return None
+    url = source.endpoint.format(
+        external_id=urllib.parse.quote(str(external_id), safe='')
+    )
+    params = source.build_params() if source.build_params else {}
+    if params:
+        separator = '&' if '?' in url else '?'
+        url = f'{url}{separator}{urllib.parse.urlencode(params)}'
+    headers = (
+        source.build_headers()
+        if source.build_headers
+        else None
+    )
+    data = _http_get_json(url, headers=headers)
+    raw_rating = source.extract(data) if source.extract else None
+    return normalize_external_rating(spec, raw_rating)
 
 
 def provider_links(provider_keys):

@@ -1149,11 +1149,11 @@ class ItemImageValidationTests(AppTestCase):
             'https://www.themoviedb.org/movie/123',
             '123',
             'https://image.tmdb.org/t/p/w185/poster.jpg',
+            '0.59',
         )
-        self.assertEqual(
-            services.verify_item_result(token, self.movie)['external_id'],
-            '123',
-        )
+        verified = services.verify_item_result(token, self.movie)
+        self.assertEqual(verified['external_id'], '123')
+        self.assertEqual(verified['external_rating'], '0.59')
         with self.assertRaises(ValidationError):
             services.verify_item_result(token, self.cafe)
 
@@ -1235,6 +1235,39 @@ class ItemImageValidationTests(AppTestCase):
                 'https://example.com/movie/550',
                 '550',
             )
+
+    def test_create_item_saves_external_rating(self):
+        item = services.create_item(
+            self.alice,
+            self.movie,
+            'Rated Film',
+            'https://www.themoviedb.org/movie/550',
+            '550',
+            external_rating='0.59',
+        )
+        self.assertEqual(item.external_rating, Decimal('0.59'))
+
+    def test_create_item_rejects_out_of_range_external_rating(self):
+        with self.assertRaises(ValidationError):
+            services.create_item(
+                self.alice,
+                self.movie,
+                'Badly Rated Film',
+                'https://www.themoviedb.org/movie/550',
+                '550',
+                external_rating='1.01',
+            )
+
+    def test_provider_without_external_rating_stores_null(self):
+        item = services.create_item(
+            self.alice,
+            self.cafe,
+            'Cafe With Unsupported Rating',
+            'https://www.openstreetmap.org/node/123',
+            'node/123',
+            external_rating='0.50',
+        )
+        self.assertIsNone(item.external_rating)
 
 
 class CategoryDeletionCopyTests(AppTestCase):

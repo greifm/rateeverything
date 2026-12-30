@@ -97,6 +97,7 @@ def _search_results(request, subject, query, search_values=None):
             result.get('external_url', ''),
             result.get('external_id', ''),
             result.get('image_url', ''),
+            result.get('external_rating'),
         )
         signed_results.append(signed)
     return signed_results, None
@@ -608,6 +609,10 @@ def item_table(request):
         average = summary['overall']
         my_rating = None
         difference = None
+        external_rating = item.external_rating
+        external_difference = None
+        if average is not None and external_rating is not None:
+            external_difference = average - external_rating
         if request.user.is_authenticated:
             my_rating = summary['user_overalls'].get(request.user)
             if my_rating is not None and average is not None:
@@ -618,6 +623,8 @@ def item_table(request):
                 'my_rating': my_rating,
                 'average': average,
                 'difference': difference,
+                'external_rating': external_rating,
+                'external_difference': external_difference,
                 'rating_count': summary['rating_count'],
                 'last_activity': activity_map.get(item.pk, item.updated_at),
             }
@@ -629,6 +636,8 @@ def item_table(request):
         'my',
         'average',
         'difference',
+        'external_rating',
+        'external_difference',
         'ratings',
         'activity',
     )
@@ -718,6 +727,7 @@ def item_create(request, slug):
                     selected['external_url'],
                     selected['external_id'],
                     selected['main_image_url'],
+                    selected.get('external_rating'),
                 )
             except ValidationError as error:
                 _add_service_errors(select_form, error)

@@ -1216,6 +1216,12 @@ class AdvancedTableViewTests(AppTestCase):
             self.range_system,
             Decimal('50'),
         )
+        Item.objects.filter(pk=self.jaws.pk).update(
+            external_rating=Decimal('0.50')
+        )
+        Item.objects.filter(pk=self.great.pk).update(
+            external_rating=Decimal('0.90')
+        )
 
     def test_anonymous_table_columns_and_sorting(self):
         url = reverse('ratings:item_table')
@@ -1226,6 +1232,8 @@ class AdvancedTableViewTests(AppTestCase):
             'My rating',
             'Average',
             'Difference',
+            'External rating',
+            'External difference',
             'Last activity',
         ):
             self.assertContains(response, label)
@@ -1274,6 +1282,42 @@ class AdvancedTableViewTests(AppTestCase):
         self.assertEqual(
             response.context['rows'][0]['item'].name, 'Jaws 1993'
         )
+
+    def test_external_rating_columns_values_and_sorting(self):
+        self.client.force_login(self.alice)
+        url = reverse('ratings:item_table')
+        response = self.client.get(url)
+        jaws_row = next(
+            row
+            for row in response.context['rows']
+            if row['item'].pk == self.jaws.pk
+        )
+        self.assertEqual(jaws_row['external_rating'], Decimal('0.50'))
+        self.assertEqual(jaws_row['external_difference'], Decimal('0.10'))
+        cafe_row = next(
+            row
+            for row in response.context['rows']
+            if row['item'].pk == self.cafe_item.pk
+        )
+        self.assertIsNone(cafe_row['external_rating'])
+        self.assertIsNone(cafe_row['external_difference'])
+        self.assertContains(response, '<td>50%</td>', html=False)
+        self.assertContains(response, '+10%')
+
+        response = self.client.get(
+            url, {'sort': 'external_rating', 'dir': 'desc'}
+        )
+        names = [
+            row['item'].name for row in response.context['rows']
+        ]
+        self.assertEqual(names, ['Great Film', 'Jaws 1993', 'Good Cafe'])
+        response = self.client.get(
+            url, {'sort': 'external_rating', 'dir': 'asc'}
+        )
+        names = [
+            row['item'].name for row in response.context['rows']
+        ]
+        self.assertEqual(names, ['Jaws 1993', 'Great Film', 'Good Cafe'])
 
 
 class CategoryDetailViewTests(AppTestCase):
@@ -1572,6 +1616,7 @@ class ItemSearchViewTests(AppTestCase):
                 'external_id': '578',
                 'subtitle': '1975 · movie',
                 'image_url': 'https://image.tmdb.org/t/p/w185/jaws.jpg',
+                'external_rating': Decimal('0.75'),
             }
         ]
         self.client.force_login(self.alice)
@@ -1600,6 +1645,7 @@ class ItemSearchViewTests(AppTestCase):
             item.main_image_url,
             'https://image.tmdb.org/t/p/w185/jaws.jpg',
         )
+        self.assertEqual(item.external_rating, Decimal('0.75'))
         detail = self.client.get(item.get_absolute_url())
         self.assertContains(
             detail,
@@ -1620,6 +1666,7 @@ class ItemSearchViewTests(AppTestCase):
                 'external_url': 'https://www.themoviedb.org/movie/999',
                 'external_id': '999',
                 'image_url': 'https://image.tmdb.org/t/p/w185/evil.jpg',
+                'external_rating': '0.99',
             },
         )
         self.assertEqual(response.status_code, 200)
@@ -1671,6 +1718,7 @@ class ItemSearchViewTests(AppTestCase):
         self.assertTrue(item.is_incomplete)
         self.assertEqual(item.external_url, '')
         self.assertEqual(item.external_id, '')
+        self.assertIsNone(item.external_rating)
         detail = self.client.get(item.get_absolute_url())
         self.assertContains(detail, 'INCOMPLETE')
         self.assertContains(detail, 'could not be matched')

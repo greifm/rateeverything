@@ -73,7 +73,10 @@ class Item(SoftDeleteModel):
     external_url = models.URLField(
         max_length=500,
         blank=True,
-        help_text='Link to this item in the subject external database. Not shown publicly.',
+        help_text=(
+            'Link to this item in the subject external database. Shown on '
+            'the item page under the provider name.'
+        ),
     )
     external_id = models.CharField(
         max_length=255,
@@ -91,6 +94,20 @@ class Item(SoftDeleteModel):
         blank=True,
         help_text='Small main image URL stored once from the external database.',
     )
+    external_rating = models.DecimalField(
+        max_digits=3,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[
+            MinValueValidator(Decimal('0')),
+            MaxValueValidator(Decimal('1')),
+        ],
+        help_text=(
+            'Normalized provider rating (0.00 to 1.00); null when the '
+            'provider has no queryable rating.'
+        ),
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -104,6 +121,16 @@ class Item(SoftDeleteModel):
                 Lower('name'),
                 'subject',
                 name='unique_item_name_per_subject',
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(external_rating__isnull=True)
+                    | (
+                        Q(external_rating__gte=0)
+                        & Q(external_rating__lte=1)
+                    )
+                ),
+                name='item_external_rating_between_zero_and_one',
             ),
         ]
 
