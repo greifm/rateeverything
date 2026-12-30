@@ -313,6 +313,8 @@ class RatingForm(forms.Form):
             initial.setdefault('rating_system', initial_system.pk)
         if initial_version is not None:
             initial.setdefault('version', str(initial_version.pk))
+        if initial.get('score') is not None:
+            initial['score'] = services.format_number(initial['score'])
         kwargs['initial'] = initial
         super().__init__(*args, **kwargs)
 
@@ -344,6 +346,25 @@ class RatingForm(forms.Form):
         if selected is None:
             selected = queryset.first()
         self.selected_system = selected
+        selected_version_id = None
+        if self.is_bound:
+            selected_version_id = (
+                self.data.get(self.add_prefix('version')) or None
+            )
+        else:
+            selected_version_id = initial.get('version') or None
+        selected_version = None
+        if selected is not None and selected_version_id:
+            try:
+                selected_version = selected.versions.filter(
+                    pk=selected_version_id, is_deleted=False
+                ).first()
+            except (TypeError, ValueError):
+                selected_version = None
+        if selected_version is None and selected is not None:
+            selected_version = selected.current_version
+        self.selected_version = selected_version
+        self.guide = services.rating_guide(selected, selected_version)
 
         choices = [('', 'Latest version')]
         if selected is not None:

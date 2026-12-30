@@ -1,4 +1,5 @@
 {% extends "ratings/base.html" %}
+{% load ratings_tags %}
 {% block title %}{{ system.name }} · RateEverything{% endblock %}
 {% block content %}
   <nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'ratings:rating_system_list' %}">Rating systems</a> / {{ system.name }}</nav>
@@ -48,8 +49,8 @@
           <tbody>
             {% for band in version.bands.all %}
               <tr>
-                <td>{{ band.lower }}</td>
-                <td>{{ band.upper }}</td>
+                <td>{{ band.lower|compact_number }}</td>
+                <td>{{ band.upper|compact_number }}</td>
                 <td>{{ band.description }}</td>
               </tr>
             {% empty %}

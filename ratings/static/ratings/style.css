@@ -330,6 +330,7 @@ a[aria-current="page"] { font-weight: 700; text-decoration: none; }
 .status-dot { color: var(--green); }
 
 .theme-toggle-form { display: inline-flex; flex: 0 0 auto; margin: 0; }
+.site-header .nav-toggle { display: none; }
 .theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -553,6 +554,30 @@ h3 { color: var(--h3-ink); font-size: 0.95rem; margin-bottom: 0.3rem; }
 }
 .two-col > .panel, .two-col > aside > .panel:first-child { margin-top: 0; }
 
+.rating-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.rating-form-column { min-width: 0; }
+.rating-guide { margin-top: 0; }
+.rating-guide-system { margin: 0 0 0.15rem; }
+.rating-guide-label {
+  margin: 0.5rem 0 0.15rem;
+  color: var(--label-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.rating-guide-description { margin: 0; }
+.rating-range-list { list-style: none; padding: 0; margin: 0.4rem 0 0; }
+.rating-range-list li {
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--line);
+}
+.rating-range-list li:last-child { border-bottom: 0; }
+.rating-range-list strong { color: var(--h3-ink); white-space: nowrap; }
+
 .item-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; }
 .item-poster {
   width: 120px;
@@ -711,6 +736,7 @@ fieldset.field legend { padding: 0; }
 
 @media (max-width: 900px) {
   .two-col { grid-template-columns: 1fr; }
+  .rating-layout { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 760px) {
@@ -728,17 +754,31 @@ fieldset.field legend { padding: 0; }
     gap: 0.3rem 0.5rem;
   }
   .brand { grid-area: brand; align-self: start; }
-  .nav {
-    grid-area: nav;
-    min-width: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 0.2rem;
-    scrollbar-width: thin;
-    -webkit-overflow-scrolling: touch;
+  .nav { grid-area: nav; min-width: 0; }
+  html.js .site-header .nav-toggle { display: inline-flex; }
+  html.js .nav { display: none; }
+  html.js .site-header.nav-open .nav { display: flex; }
+  html.js .site-header.nav-open .nav:not(.nav-account) {
+    flex-direction: column;
+    align-items: stretch;
+    overflow-x: visible;
+    padding: 0.25rem 0 0;
+    border-top: 1px solid var(--nav-border);
+  }
+  html.js .site-header.nav-open .nav:not(.nav-account) a {
+    width: 100%;
+    padding: 0.35rem 0.6rem;
+    border-bottom: 1px solid var(--nav-border);
+  }
+  html.js .site-header.nav-open .nav:not(.nav-account) a:last-child {
+    border-bottom: 0;
   }
   .nav a, .link-button { min-height: 2.75rem; padding: 0.35rem 0.55rem; }
   .nav-account { grid-area: account; flex-wrap: wrap; overflow-x: visible; }
+  html.js .site-header.nav-open .nav-account {
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--nav-border);
+  }
   .header-tools { grid-area: tools; margin-left: 0; justify-content: flex-end; }
   .status { display: none; }
   .theme-toggle { width: 2.75rem; height: 2.75rem; }

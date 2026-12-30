@@ -10,7 +10,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from . import forms, providers, services
 from .models import (
@@ -1103,6 +1103,35 @@ def rating_system_detail(request, pk):
     )
 
 
+@require_GET
+def rating_system_guide(request):
+    try:
+        system_id = int(request.GET.get('system', ''))
+    except (TypeError, ValueError):
+        raise Http404
+    system = get_object_or_404(
+        RatingSystem.objects.select_related('owner'),
+        pk=system_id,
+        is_deleted=False,
+    )
+    version = None
+    version_id = request.GET.get('version', '').strip()
+    if version_id:
+        try:
+            version_id = int(version_id)
+        except (TypeError, ValueError):
+            raise Http404
+        version = get_object_or_404(
+            system.versions.filter(is_deleted=False),
+            pk=version_id,
+        )
+    return render(
+        request,
+        'ratings/_rating_guide.html',
+        {'guide': services.rating_guide(system, version)},
+    )
+
+
 def _rating_system_form_initial(system):
     if system is None:
         return []
@@ -1111,8 +1140,8 @@ def _rating_system_form_initial(system):
         return []
     return [
         {
-            'lower': band.lower,
-            'upper': band.upper,
+            'lower': services.format_number(band.lower),
+            'upper': services.format_number(band.upper),
             'description': band.description,
         }
         for band in current.bands.order_by('lower', 'pk')
@@ -1292,6 +1321,7 @@ def rate_item(request, item_pk, category_pk):
             'rating': None,
             'has_systems': RatingSystem.objects.filter(is_deleted=False).exists(),
             'system_versions': form.system_versions_map(),
+            'guide': form.guide,
         },
     )
 
@@ -1344,6 +1374,7 @@ def rating_edit(request, pk):
             'rating': rating,
             'has_systems': RatingSystem.objects.filter(is_deleted=False).exists(),
             'system_versions': form.system_versions_map(),
+            'guide': form.guide,
         },
     )
 

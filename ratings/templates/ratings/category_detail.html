@@ -120,7 +120,7 @@
             </td>
             <td><a href="{% url 'ratings:user_public' rating.user.username %}">{{ rating.user.username }}</a></td>
             <td>
-              {{ rating.score }}/{{ rating.max_value }}
+              {{ rating.score|compact_number }}/{{ rating.max_value }}
               <span class="meta">({{ rating.normalised_score|percent }})</span>
             </td>
             <td>

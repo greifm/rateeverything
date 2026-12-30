@@ -38,7 +38,7 @@
 
     <div id="bands-section" class="{% if not show_bands %}hidden{% endif %}">
       <h2>Ranges</h2>
-      <p class="help">Ranges must be adjacent, start at 0.00, end at the maximum, and cover the whole scale. A value on a shared boundary belongs to the upper range. The final range includes the maximum. Up to {{ formset.max_num }} ranges per version.</p>
+      <p class="help">Ranges must be adjacent, start at 0, end at the maximum, and cover the whole scale. A value on a shared boundary belongs to the upper range. The final range includes the maximum. Up to {{ formset.max_num }} ranges per version.</p>
       {{ formset.management_form }}
       {% if formset.non_form_errors %}
         <div class="form-errors" role="alert">{{ formset.non_form_errors }}</div>

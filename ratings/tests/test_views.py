@@ -50,6 +50,16 @@ class PublicViewTests(AppTestCase):
         self.assertContains(response, 'Switch to light mode')
         self.assertContains(response, 'ratings/style.css?v=')
 
+    def test_mobile_navigation_toggle_markup(self):
+        response = self.client.get(reverse('ratings:home'))
+        self.assertContains(response, 'id="nav-toggle"')
+        self.assertContains(
+            response, 'aria-controls="primary-nav account-nav"'
+        )
+        self.assertContains(response, 'aria-expanded="false"')
+        self.assertContains(response, 'id="primary-nav"')
+        self.assertContains(response, 'id="account-nav"')
+
     def test_security_headers_and_content_security_policy(self):
         response = self.client.get(reverse('ratings:home'))
         csp = response['Content-Security-Policy']
@@ -900,6 +910,122 @@ class CategoryAcceptanceViewTests(AppTestCase):
         self.assertContains(response, 'Story')
 
 
+class RatingGuideViewTests(AppTestCase):
+    def test_rate_page_shows_initial_rating_scale_guide(self):
+        self.client.force_login(self.alice)
+        response = self.client.get(
+            reverse('ratings:rate_item', args=[self.jaws.pk, self.story.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Rating scale')
+        self.assertContains(response, '100 range')
+        self.assertContains(response, '0–50')
+        self.assertContains(response, '50–100')
+        self.assertContains(response, 'Weak')
+        self.assertContains(response, 'Strong')
+        html = response.content.decode()
+        self.assertLess(html.index('Save rating'), html.index('id="rating-guide"'))
+
+    def test_rating_guide_endpoint_returns_current_and_frozen_versions(self):
+        current = self.range_system.current_version
+        services.update_rating_system(
+            self.alice,
+            self.range_system,
+            self.range_system.name,
+            'ranges',
+            '',
+            [
+                {
+                    'lower': Decimal('0'),
+                    'upper': Decimal('50'),
+                    'description': 'New weak',
+                },
+                {
+                    'lower': Decimal('50'),
+                    'upper': Decimal('100'),
+                    'description': 'New strong',
+                },
+            ],
+        )
+        url = reverse('ratings:rating_system_guide')
+        response = self.client.get(url, {'system': self.range_system.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'New weak')
+        self.assertContains(response, 'New strong')
+        response = self.client.get(
+            url,
+            {
+                'system': self.range_system.pk,
+                'version': current.pk,
+            },
+        )
+        self.assertContains(response, 'Weak')
+        self.assertContains(response, 'Strong')
+
+    def test_rating_guide_endpoint_description_scale_and_missing_data(self):
+        system = services.create_rating_system(
+            self.alice,
+            'Mood scale',
+            5,
+            'description',
+            'A calm-to-excited scale.',
+            [],
+        )
+        response = self.client.get(
+            reverse('ratings:rating_system_guide'),
+            {'system': system.pk},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'A calm-to-excited scale.')
+        self.assertContains(response, 'Whole-scale description')
+        self.assertEqual(
+            self.client.get(
+                reverse('ratings:rating_system_guide'),
+                {'system': 'not-an-int'},
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse('ratings:rating_system_guide'),
+                {
+                    'system': self.range_system.pk,
+                    'version': system.current_version.pk,
+                },
+            ).status_code,
+            404,
+        )
+
+    def test_rating_edit_initial_score_has_compact_format(self):
+        rating = services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('70.00'),
+        )
+        self.client.force_login(self.alice)
+        response = self.client.get(
+            reverse('ratings:rating_edit', args=[rating.pk])
+        )
+        self.assertEqual(
+            response.context['form']['score'].value(), '70'
+        )
+
+    def test_rating_display_uses_compact_scores(self):
+        services.create_rating(
+            self.alice,
+            self.jaws,
+            self.story,
+            self.range_system,
+            Decimal('70.00'),
+        )
+        self.client.force_login(self.alice)
+        response = self.client.get(self.jaws.get_absolute_url())
+        self.assertContains(response, '70/100')
+        self.assertNotContains(response, '70.00/100')
+
+
 class ProfileViewTests(AppTestCase):
     def test_profile_shows_top_lists_stats_lists_and_engagement(self):
         services.create_rating(
@@ -951,7 +1077,7 @@ class ProfileViewTests(AppTestCase):
         self.assertEqual(jaws_row['score'], Decimal('0.8'))
         self.assertEqual(jaws_row['average'], Decimal('0.6'))
         self.assertEqual(jaws_row['difference'], Decimal('0.2'))
-        self.assertContains(response, '+20.00%')
+        self.assertContains(response, '+20%')
         self.assertContains(response, 'Favourites')
         self.assertContains(response, 'Great Film')
         self.assertContains(response, 'Recent engagement')
@@ -1050,7 +1176,7 @@ class AdvancedTableViewTests(AppTestCase):
         self.assertEqual(jaws_row['my_rating'], Decimal('0.8'))
         self.assertEqual(jaws_row['average'], Decimal('0.6'))
         self.assertEqual(jaws_row['difference'], Decimal('0.2'))
-        self.assertContains(response, '+20.00%')
+        self.assertContains(response, '+20%')
         response = self.client.get(
             url, {'sort': 'difference', 'dir': 'desc'}
         )

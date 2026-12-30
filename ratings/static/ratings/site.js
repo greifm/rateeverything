@@ -1,6 +1,8 @@
 (function () {
   "use strict";
 
+  document.documentElement.classList.add("js");
+
   var narrowQuery = window.matchMedia("(max-width: 760px)");
 
   function syncViewport() {
@@ -94,7 +96,44 @@
     }
   }
 
+  function setupMobileNavigation() {
+    var toggle = document.getElementById("nav-toggle");
+    var header = toggle ? toggle.closest(".site-header") : null;
+    if (!toggle || !header) return;
+    function setOpen(open) {
+      header.classList.toggle("nav-open", open);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.textContent = open ? "CLOSE" : "MENU";
+    }
+    toggle.addEventListener("click", function () {
+      setOpen(!header.classList.contains("nav-open"));
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && header.classList.contains("nav-open")) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    document.addEventListener("click", function (event) {
+      if (
+        header.classList.contains("nav-open") &&
+        !header.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    });
+    function closeOnDesktop(event) {
+      if (!event.matches) setOpen(false);
+    }
+    if (narrowQuery.addEventListener) {
+      narrowQuery.addEventListener("change", closeOnDesktop);
+    } else if (narrowQuery.addListener) {
+      narrowQuery.addListener(closeOnDesktop);
+    }
+  }
+
   setupConfirmations();
   setupResponsiveTables();
   setupViewportTracking();
+  setupMobileNavigation();
 })();

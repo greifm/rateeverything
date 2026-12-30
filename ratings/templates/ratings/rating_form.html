@@ -14,16 +14,27 @@
   </p>
 
   {% if has_systems %}
-    <form method="post">
-      {% csrf_token %}
-      <p class="visually-hidden" id="version-status" role="status" aria-live="polite"></p>
-      {% include "ratings/_form_fields.html" %}
-      <p class="help" id="version-help">"Latest version" follows every future update to the rating system. Choose "Freeze to ..." to keep this rating on a specific version.</p>
-      <div class="actions">
-        <button class="button" type="submit">Save rating</button>
-        <a class="button" href="{{ item.get_absolute_url }}">Cancel</a>
+    <div class="rating-layout">
+      <div class="rating-form-column">
+        <form method="post">
+          {% csrf_token %}
+          <p class="visually-hidden" id="version-status" role="status" aria-live="polite"></p>
+          {% include "ratings/_form_fields.html" %}
+          <p class="help" id="version-help">"Latest version" follows every future update to the rating system. Choose "Freeze to ..." to keep this rating on a specific version.</p>
+          <div class="actions">
+            <button class="button" type="submit">Save rating</button>
+            <a class="button" href="{{ item.get_absolute_url }}">Cancel</a>
+          </div>
+        </form>
       </div>
-    </form>
+
+      <aside class="rating-guide panel" id="rating-guide" aria-labelledby="rating-guide-heading">
+        <h2 id="rating-guide-heading">Rating scale</h2>
+        <div id="rating-guide-content" aria-live="polite">
+          {% include "ratings/_rating_guide.html" with guide=guide %}
+        </div>
+      </aside>
+    </div>
 
     {% if rating %}
       <form method="post" action="{% url 'ratings:rating_delete' rating.pk %}" data-confirm="Delete this rating? It will be hidden until a superuser restores it.">
@@ -39,7 +50,43 @@
         const systemSelect = document.getElementById("id_rating_system");
         const versionSelect = document.getElementById("id_version");
         const versionStatus = document.getElementById("version-status");
+        const guideContent = document.getElementById("rating-guide-content");
+        const guideBase = "{% url 'ratings:rating_system_guide' %}";
         if (!systemSelect || !versionSelect) return;
+        let guideRequest = 0;
+        async function refreshGuide() {
+          if (!guideContent) return;
+          const systemId = systemSelect.value;
+          if (!systemId) {
+            guideContent.innerHTML =
+              '<p class="meta">No rating system selected.</p>';
+            return;
+          }
+          const requestId = ++guideRequest;
+          guideContent.setAttribute("aria-busy", "true");
+          const params = new URLSearchParams({
+            system: systemId,
+            version: versionSelect.value || ""
+          });
+          try {
+            const response = await fetch(
+              guideBase + "?" + params.toString(),
+              {headers: {"X-Requested-With": "fetch"}}
+            );
+            if (!response.ok) throw new Error("rating guide unavailable");
+            const html = await response.text();
+            if (requestId !== guideRequest) return;
+            guideContent.innerHTML = html;
+          } catch (error) {
+            if (requestId !== guideRequest) return;
+            guideContent.innerHTML =
+              '<p class="callout">Unable to load the selected rating scale.</p>';
+          } finally {
+            if (requestId === guideRequest) {
+              guideContent.removeAttribute("aria-busy");
+            }
+          }
+        }
         function refreshVersions() {
           const versions = data[systemSelect.value] || [];
           const current = versionSelect.value;
@@ -63,8 +110,10 @@
             versionStatus.textContent = "Version choices updated for " +
               (selected ? selected.textContent : "the selected rating system") + ".";
           }
+          refreshGuide();
         }
         systemSelect.addEventListener("change", refreshVersions);
+        versionSelect.addEventListener("change", refreshGuide);
       })();
     </script>
   {% else %}

@@ -96,8 +96,12 @@ resolve the remaining ambiguities for the first release.
 - Per-user overall: primary-category score if selected and rated, otherwise
   the weighted summary (excluding the primary category if one is selected).
   Cross-user overall: arithmetic mean of users' normalised overalls.
-- Displays use percentages to two decimal places for normalised values; raw
-  scores show as score / max with two decimal places.
+- Numeric displays keep at most two decimal places and trim trailing zeroes
+  (`2.00` → `2`, `2.50` → `2.5`), including percentages and rating history
+  scores. Raw scores show as score / max.
+- The rating form shows the selected system/version's ranges or whole-scale
+  description alongside the form on wider screens, and below the Save button on
+  mobile.
 
 ## Item ordering
 
@@ -193,9 +197,9 @@ resolve the remaining ambiguities for the first release.
 ## Accessibility and responsiveness
 
 - Layouts are responsive down to narrow phone widths. The header becomes a
-  compact stacked bar, the primary navigation scrolls horizontally, wide data
-  tables become keyboard-focusable scroll regions, and the page uses a single
-  content column.
+  compact stacked bar, the primary navigation opens as a dropdown menu, wide
+  data tables become keyboard-focusable scroll regions, and the page uses a
+  single content column.
 - Public pages include a skip link, visible `:focus-visible` outlines, labeled
   breadcrumbs and pagination regions, table captions and scoped headers, linked
   form help/errors, fieldset grouping for range rows, live status announcements

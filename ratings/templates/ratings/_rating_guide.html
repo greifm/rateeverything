@@ -1,0 +1,23 @@
+{% if guide and guide.system %}
+  <h3 class="rating-guide-system">{{ guide.system.name }}</h3>
+  <p class="meta">by {{ guide.system.owner }} · max {{ guide.system.max_value }}</p>
+  {% if guide.version %}
+    <p class="meta">Version {{ guide.version.label }}</p>
+    {% if guide.version.kind == "description" %}
+      <p class="rating-guide-label">Whole-scale description</p>
+      <p class="rating-guide-description">{{ guide.version.description }}</p>
+    {% else %}
+      <ul class="rating-range-list">
+        {% for band in guide.version.bands %}
+          <li><strong>{{ band.lower }}–{{ band.upper }}</strong>: {{ band.description }}</li>
+        {% empty %}
+          <li class="meta">No ranges recorded.</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% else %}
+    <p class="meta">No versions available.</p>
+  {% endif %}
+{% else %}
+  <p class="meta">No rating system selected.</p>
+{% endif %}

@@ -96,6 +96,11 @@ urlpatterns = [
         name='rating_system_detail',
     ),
     path(
+        'rating-systems/guide/',
+        views.rating_system_guide,
+        name='rating_system_guide',
+    ),
+    path(
         'rating-systems/<int:pk>/edit/',
         views.rating_system_edit,
         name='rating_system_edit',

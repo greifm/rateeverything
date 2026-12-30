@@ -1,16 +1,23 @@
 import os
+import re
 from decimal import Decimal, ROUND_HALF_UP
 
 from django import template
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 
+from ratings import services
+
 register = template.Library()
+
+_HISTORY_DECIMAL_RE = re.compile(
+    r'(?<![\w.])(\d+)\.(\d{2})(?=/\d|\s*→|$)'
+)
 
 
 @register.filter
 def percent(value):
-    """Format a 0..1 fraction as a percentage with two decimals."""
+    """Format a 0..1 fraction as a percentage without trailing zeroes."""
     if value is None:
         return '—'
     try:
@@ -19,12 +26,12 @@ def percent(value):
         )
     except (ArithmeticError, ValueError, TypeError):
         return value
-    return f'{percentage}%'
+    return f'{services.format_number(percentage)}%'
 
 
 @register.filter
 def signed_percent(value):
-    """Format a signed 0..1 difference as a percentage with a sign."""
+    """Format a signed 0..1 difference without trailing zeroes."""
     if value is None:
         return '—'
     try:
@@ -33,7 +40,31 @@ def signed_percent(value):
         )
     except (ArithmeticError, ValueError, TypeError):
         return value
-    return f'{percentage:+.2f}%'
+    if percentage == 0:
+        return '0%'
+    sign = '+' if percentage > 0 else '-'
+    return f'{sign}{services.format_number(abs(percentage))}%'
+
+
+@register.filter
+def compact_number(value):
+    """Format a number with at most two decimals and no trailing zeroes."""
+    return services.format_number(value)
+
+
+@register.filter
+def compact_history_summary(value):
+    """Trim rating-score zeroes in older and newer history summaries."""
+
+    def replace(match):
+        whole, fraction = match.groups()
+        if fraction == '00':
+            return whole
+        if fraction.endswith('0'):
+            return f'{whole}.{fraction[0]}'
+        return f'{whole}.{fraction}'
+
+    return _HISTORY_DECIMAL_RE.sub(replace, str(value))
 
 
 @register.simple_tag

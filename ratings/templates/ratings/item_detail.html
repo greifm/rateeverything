@@ -85,7 +85,7 @@
                 </td>
                 <td>
                   {% if row.user_rating %}
-                    <strong>{{ row.user_rating.score }}/{{ row.user_rating.max_value }}</strong>
+                    <strong>{{ row.user_rating.score|compact_number }}/{{ row.user_rating.max_value }}</strong>
                     <span class="meta">({{ row.user_rating.normalised_score|percent }})</span>
                   {% elif user.is_authenticated %}
                     <span class="meta">Not rated</span>
@@ -195,7 +195,7 @@
               <li>
                 <a href="{% url 'ratings:user_public' row.rating.user.username %}">{{ row.rating.user.username }}</a>
                 rated <strong><a href="{% url 'ratings:category_detail' row.rating.category.pk %}">{{ row.rating.category.name }}</a></strong>:
-                <strong>{{ row.rating.score }}/{{ row.rating.max_value }}</strong>
+                <strong>{{ row.rating.score|compact_number }}/{{ row.rating.max_value }}</strong>
                 <span class="meta">({{ row.rating.normalised_score|percent }})</span>
                 <br>
                 <span class="meta">

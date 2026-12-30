@@ -78,7 +78,7 @@
           {% include "ratings/_item_badge.html" with item=rating.item %}
           <span class="meta">({{ rating.item.subject.name }})</span>
           · <strong>{{ rating.category.name }}</strong>:
-          <strong>{{ rating.score }}/{{ rating.max_value }}</strong>
+          <strong>{{ rating.score|compact_number }}/{{ rating.max_value }}</strong>
           <span class="meta">({{ rating.normalised_score|percent }})</span>
           <br>
           <span class="meta">{{ rating.updated_at|date:"Y-m-d H:i" }}</span>

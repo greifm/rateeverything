@@ -1,5 +1,5 @@
 from collections import defaultdict
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -41,6 +41,61 @@ ITEM_SELECTION_MAX_AGE = 60 * 60
 def _require_authenticated(user):
     if not getattr(user, 'is_authenticated', False):
         raise PermissionDenied
+
+
+def format_number(value, places=2):
+    """Format a numeric value without unnecessary trailing zeroes."""
+    if value is None:
+        return '—'
+    try:
+        number = value if isinstance(value, Decimal) else Decimal(str(value))
+        if not number.is_finite():
+            return str(value)
+        quantum = Decimal(1).scaleb(-places)
+        number = number.quantize(quantum, rounding=ROUND_HALF_UP)
+    except (ArithmeticError, InvalidOperation, TypeError, ValueError):
+        return str(value)
+    text = format(number.normalize(), 'f')
+    return '0' if text in ('-0', '') else text
+
+
+def rating_guide(system, version=None):
+    """Return display data for a selected rating system/version."""
+    if system is None:
+        return None
+    if version is None:
+        version = system.current_version
+    bands = []
+    if version is not None and version.kind == RatingSystemVersion.Kind.RANGES:
+        bands = [
+            {
+                'lower': format_number(band.lower),
+                'upper': format_number(band.upper),
+                'description': band.description,
+            }
+            for band in version.bands.filter(is_deleted=False).order_by(
+                'lower', 'pk'
+            )
+        ]
+    return {
+        'system': {
+            'id': system.pk,
+            'name': system.name,
+            'owner': system.owner.username,
+            'max_value': format_number(system.max_value),
+        },
+        'version': (
+            None
+            if version is None
+            else {
+                'id': version.pk,
+                'label': version.label,
+                'kind': version.kind,
+                'description': version.description,
+                'bands': bands,
+            }
+        ),
+    }
 
 
 def _ensure_owner(user, obj, owner_field):
@@ -1126,8 +1181,8 @@ def _validate_rating_targets(item, category, rating_system, frozen_version):
 def _rating_details(rating):
     version = rating.used_version
     return {
-        'score': str(rating.score),
-        'max': str(rating.rating_system.max_value),
+        'score': format_number(rating.score),
+        'max': format_number(rating.rating_system.max_value),
         'system': rating.rating_system.name,
         'version': version.label if version else '',
         'frozen': rating.is_frozen,
@@ -1161,7 +1216,7 @@ def create_rating(
             entity_id=rating.pk,
             summary=(
                 f'Rated {category.name} on "{item.name}": '
-                f'{score}/{rating_system.max_value}'
+                f'{format_number(score)}/{format_number(rating_system.max_value)}'
             ),
             details=details,
             item=item,

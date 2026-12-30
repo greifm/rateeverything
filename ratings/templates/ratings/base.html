@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}RateEverything{% endblock %}</title>
   <link rel="icon" href="{% static 'ratings/favicon.svg' %}" type="image/svg+xml">
+  <script nonce="{{ request.csp_nonce }}">document.documentElement.classList.add("js");</script>
   <link rel="stylesheet" href="{% versioned_static 'ratings/style.css' %}">
   <script src="{% versioned_static 'ratings/site.js' %}" defer></script>
 </head>
@@ -26,7 +27,7 @@
         </svg>
         <span class="brand-mark" aria-hidden="true">[R]</span> RATE_EVERYTHING<span class="cursor" aria-hidden="true">▊</span>
       </a>
-      <nav class="nav" aria-label="Primary">
+      <nav class="nav" id="primary-nav" aria-label="Primary">
         <a href="{% url 'ratings:home' %}"{% if request.path == '/' %} aria-current="page"{% endif %}>HOME</a>
         {% for subject in nav_subjects %}
           <a href="{{ subject.get_absolute_url }}"{% if subject.get_absolute_url in request.path %} aria-current="true"{% endif %}>{{ subject.name|upper }}</a>
@@ -36,6 +37,7 @@
         <a href="{% url 'ratings:item_table' %}"{% if request.resolver_match.namespace == 'ratings' and request.resolver_match.url_name == 'item_table' %} aria-current="true"{% endif %}>ADVANCED</a>
       </nav>
       <div class="header-tools">
+        <button type="button" class="button small nav-toggle" id="nav-toggle" aria-controls="primary-nav account-nav" aria-expanded="false">MENU</button>
         <form method="post" action="{% url 'ratings:toggle_theme' %}" class="theme-toggle-form">
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -51,7 +53,7 @@
         </form>
         <div class="status" aria-hidden="true"><span class="status-dot">●</span> SYS.READY</div>
       </div>
-      <nav class="nav nav-account" aria-label="Account">
+      <nav class="nav nav-account" id="account-nav" aria-label="Account">
         {% if user.is_authenticated %}
           <a href="{% url 'ratings:user_public' user.username %}">{{ user.username }}</a>
           <a href="{% url 'ratings:profile_edit' %}">PROFILE</a>

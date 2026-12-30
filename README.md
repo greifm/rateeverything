@@ -48,6 +48,10 @@ Product requirements and build assumptions live in
   activity: item creation/editing or an active rating being created/edited.
 - One current rating per user, item, and category with edit history, plus a
   per-user primary category and normalised weighted summaries.
+- The rating form shows the selected rating system/version's ranges and
+  descriptions beside the form on desktop, and below the Save button on mobile.
+  Numeric displays trim trailing zeroes (`2.00` becomes `2`, `2.50` becomes
+  `2.5`) for scores, percentages, ranges, and rating history.
 - Collection pages paginate after `LIST_PAGE_SIZE` entries (default 20), with
   prev/next links that preserve sorting, filtering, and search parameters.
   Embedded previews stop at `LIST_PREVIEW_LIMIT` (default 10), subject cards,
@@ -91,9 +95,10 @@ Product requirements and build assumptions live in
   `rateeverything_theme` cookie for a year. Light mode hides the ASCII banner,
   pixel logo, and terminal-only decorations.
 - Responsive layout: the header reflows into a compact mobile bar, long
-  navigation and data tables scroll horizontally inside accessible regions,
-  controls get larger touch targets, and content drops to one column on narrow
-  screens. `site.js` checks viewport and table widths dynamically.
+  navigation opens as a dropdown menu, data tables scroll horizontally inside
+  accessible regions, controls get larger touch targets, and content drops to
+  one column on narrow screens. `site.js` checks viewport and table widths
+  dynamically.
 - Security hardening: production HTTPS/cookie/HSTS settings, a nonce-based
   Content Security Policy, CSRF protection, login/registration throttling,
   configurable trusted-proxy headers, HTTPS image-host allowlisting, and

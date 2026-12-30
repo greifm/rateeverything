@@ -1,3 +1,4 @@
+{% load ratings_tags %}
 {% if events %}
   <ul class="history-list">
     {% for event in events %}
@@ -9,7 +10,7 @@
             · <a href="{% url 'ratings:user_public' event.actor.username %}">{{ event.actor.username }}</a>
           {% endif %}
         </div>
-        <div>{{ event.summary }}</div>
+        <div>{{ event.summary|compact_history_summary }}</div>
       </li>
     {% endfor %}
   </ul>
