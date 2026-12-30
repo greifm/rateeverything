@@ -64,9 +64,20 @@ resolve the remaining ambiguities for the first release.
   attached to the category. Signed-in visitors also see the active rating
   systems used by any of their active ratings in the category's subject, with
   links to each system's detail page.
-- Soft-deleting a category leaves its ratings stored but hidden from public
-  views and summaries until restored. Only rating systems trigger automatic
-  per-user copies.
+- Deleting items, categories, and rating systems is restricted to members of a
+  Django auth group named `Content Admins` (created by migration) and the
+  Django superuser; the app checks membership and only renders delete controls
+  for those users. A user may still soft-delete their own ratings and lists.
+- Deleting a category is a soft delete performed by an authorised user. Before
+  the original is marked deleted, every other user using it — via an active
+  category selection, an active rating, or an active primary category — receives
+  an owned copy of the category. Their active selection is moved to the copy
+  (or created for them), their primary category choice is moved, and all their
+  ratings on the original category are relinked (including soft-deleted ratings
+  for retention). Related rating, selection, and primary-category history
+  events are moved to the copy. The user performing the deletion is excluded
+  and receives no copy. Copies show attribution to the original creator unless
+  the copy owner is the creator.
 - Automatic copies on system deletion are made for every user with active
   ratings on the system, including the owner. The owner's copy carries no
   self-attribution; other users' copies display the original owner.

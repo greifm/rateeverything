@@ -59,7 +59,13 @@ Product requirements and build assumptions live in
   subject, my rating, average rating, difference, rating count, and last
   activity.
 - Copy any category or rating system with "Reimplemented from {username}"
-  attribution; only creators can edit or delete their content.
+  attribution; only creators can edit their content. Deleting items, categories,
+  and rating systems is restricted to members of the `Content Admins` group
+  (and the Django superuser), and those delete controls are only shown to them.
+  Users can still remove their own ratings and lists.
+- When a category is deleted, every other user using it receives an owned copy;
+  their ratings, accepted-category selection, primary choice, and related
+  history events are relinked to the copy.
 - Public item and user history, soft deletion via `is_deleted`, and
   superuser restore through the Django admin.
 - Standard Django login/register/logout with no email integration, and a
