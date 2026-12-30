@@ -16,13 +16,17 @@
         Added by <a href="{% url 'ratings:user_public' item.created_by.username %}">{{ item.created_by.username }}</a>
         · <a href="{% url 'ratings:item_history' item.pk %}">History</a>
       </p>
-      {% if can_edit_item %}
+      {% if can_edit_item or can_delete_item %}
         <div class="actions">
-          <a class="button small" href="{% url 'ratings:item_edit' item.pk %}">EDIT ITEM</a>
-          <form method="post" action="{% url 'ratings:item_delete' item.pk %}" onsubmit="return confirm('Delete this item? It and its ratings will be hidden until a superuser restores it.');">
-            {% csrf_token %}
-            <button class="button small danger" type="submit">DELETE ITEM</button>
-          </form>
+          {% if can_edit_item %}
+            <a class="button small" href="{% url 'ratings:item_edit' item.pk %}">EDIT ITEM</a>
+          {% endif %}
+          {% if can_delete_item %}
+            <form method="post" action="{% url 'ratings:item_delete' item.pk %}" onsubmit="return confirm('Delete this item? It and its ratings will be hidden until a superuser restores it.');">
+              {% csrf_token %}
+              <button class="button small danger" type="submit">DELETE ITEM</button>
+            </form>
+          {% endif %}
         </div>
       {% endif %}
     </div>
@@ -98,6 +102,8 @@
                     {% endif %}
                     {% if user.is_authenticated and row.can_edit_category %}
                       <a class="button small" href="{% url 'ratings:category_edit' row.category.pk %}">EDIT CATEGORY</a>
+                    {% endif %}
+                    {% if user.is_authenticated and row.can_delete_category %}
                       <form method="post" action="{% url 'ratings:category_delete' row.category.pk %}" onsubmit="return confirm('Delete this category? Its ratings will be hidden until a superuser restores it.');">
                         {% csrf_token %}
                         <button class="button small danger" type="submit">DELETE CATEGORY</button>

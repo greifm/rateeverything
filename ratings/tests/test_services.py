@@ -1171,3 +1171,79 @@ class CategoryDeletionCopyTests(AppTestCase):
     def test_delete_category_without_other_users_creates_no_copy(self):
         services.soft_delete_category(self.alice, self.story)
         self.assertFalse(Category.objects.filter(copied_from=self.story).exists())
+
+
+class ContentAdminDeleteServiceTests(AppTestCase):
+    def test_normal_owner_cannot_delete_owned_content(self):
+        bob_item = services.create_item(
+            self.bob, self.movie, 'Bob Item', 'https://example.com/bob-item'
+        )
+        bob_category = services.create_category(
+            self.bob, self.movie, 'Bob Category', weight=1
+        )
+        bob_system = services.create_rating_system(
+            self.bob, 'Bob Scale', 5, 'description', 'Five scale', []
+        )
+        with self.assertRaises(PermissionDenied):
+            services.soft_delete_item(self.bob, bob_item)
+        with self.assertRaises(PermissionDenied):
+            services.soft_delete_category(self.bob, bob_category)
+        with self.assertRaises(PermissionDenied):
+            services.soft_delete_rating_system(self.bob, bob_system)
+        bob_item.refresh_from_db()
+        bob_category.refresh_from_db()
+        bob_system.refresh_from_db()
+        self.assertFalse(bob_item.is_deleted)
+        self.assertFalse(bob_category.is_deleted)
+        self.assertFalse(bob_system.is_deleted)
+
+    def test_content_admin_can_delete_others_content(self):
+        bob_item = services.create_item(
+            self.bob, self.movie, 'Bob Item', 'https://example.com/bob-item'
+        )
+        bob_category = services.create_category(
+            self.bob, self.movie, 'Bob Category', weight=1
+        )
+        bob_system = services.create_rating_system(
+            self.bob, 'Bob Scale', 5, 'description', 'Five scale', []
+        )
+        services.soft_delete_item(self.alice, bob_item)
+        services.soft_delete_rating_system(self.alice, bob_system)
+        services.soft_delete_category(self.alice, bob_category)
+        bob_item.refresh_from_db()
+        bob_category.refresh_from_db()
+        bob_system.refresh_from_db()
+        self.assertTrue(bob_item.is_deleted)
+        self.assertTrue(bob_category.is_deleted)
+        self.assertTrue(bob_system.is_deleted)
+        self.assertTrue(
+            Category.objects.filter(
+                subject=self.movie,
+                name='Bob Category',
+                created_by=self.bob,
+                copied_from=bob_category,
+                is_deleted=False,
+            ).exists()
+        )
+
+    def test_content_admin_delete_others_category_copies_for_owner(self):
+        bob_category = services.create_category(
+            self.bob, self.movie, 'Bob Category', weight=1
+        )
+        rating = services.create_rating(
+            self.bob,
+            self.jaws,
+            bob_category,
+            self.range_system,
+            Decimal('70'),
+        )
+        services.soft_delete_category(self.alice, bob_category)
+        copy = Category.objects.get(
+            subject=self.movie,
+            name='Bob Category',
+            created_by=self.bob,
+            is_deleted=False,
+        )
+        self.assertEqual(copy.copied_from_username, '')
+        rating.refresh_from_db()
+        self.assertEqual(rating.category_id, copy.pk)

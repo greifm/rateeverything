@@ -1267,3 +1267,105 @@ class ItemSearchViewTests(AppTestCase):
         response = self.client.get(url, {'query': 'Jaws'})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'not configured')
+
+
+class ContentAdminDeleteViewTests(AppTestCase):
+    def setUp(self):
+        super().setUp()
+        self.bob_item = services.create_item(
+            self.bob, self.movie, 'Bob Film', 'https://example.com/bob-film'
+        )
+        self.bob_category = services.create_category(
+            self.bob, self.movie, 'Bob Category', weight=1
+        )
+        self.bob_system = services.create_rating_system(
+            self.bob, 'Bob Scale', 5, 'description', 'Five scale', []
+        )
+
+    def test_normal_owner_does_not_see_delete_options(self):
+        self.client.force_login(self.bob)
+        response = self.client.get(self.bob_item.get_absolute_url())
+        self.assertNotContains(
+            response,
+            reverse('ratings:item_delete', args=[self.bob_item.pk]),
+        )
+        self.assertNotContains(
+            response,
+            reverse('ratings:category_delete', args=[self.bob_category.pk]),
+        )
+        response = self.client.get(
+            reverse('ratings:category_detail', args=[self.bob_category.pk])
+        )
+        self.assertNotContains(
+            response,
+            reverse('ratings:category_delete', args=[self.bob_category.pk]),
+        )
+        response = self.client.get(
+            reverse('ratings:rating_system_detail', args=[self.bob_system.pk])
+        )
+        self.assertNotContains(
+            response,
+            reverse(
+                'ratings:rating_system_delete', args=[self.bob_system.pk]
+            ),
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse('ratings:item_delete', args=[self.bob_item.pk])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    'ratings:category_delete', args=[self.bob_category.pk]
+                )
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    'ratings:rating_system_delete',
+                    args=[self.bob_system.pk],
+                )
+            ).status_code,
+            403,
+        )
+        self.bob_item.refresh_from_db()
+        self.bob_category.refresh_from_db()
+        self.bob_system.refresh_from_db()
+        self.assertFalse(self.bob_item.is_deleted)
+        self.assertFalse(self.bob_category.is_deleted)
+        self.assertFalse(self.bob_system.is_deleted)
+
+    def test_content_admin_sees_and_can_use_delete_options(self):
+        self.client.force_login(self.alice)
+        response = self.client.get(self.jaws.get_absolute_url())
+        self.assertContains(
+            response, reverse('ratings:item_delete', args=[self.jaws.pk])
+        )
+        response = self.client.get(
+            reverse('ratings:subject_detail', args=['movie'])
+        )
+        self.assertContains(
+            response,
+            reverse('ratings:category_delete', args=[self.story.pk]),
+        )
+        response = self.client.get(
+            reverse(
+                'ratings:rating_system_detail', args=[self.range_system.pk]
+            )
+        )
+        self.assertContains(
+            response,
+            reverse(
+                'ratings:rating_system_delete', args=[self.range_system.pk]
+            ),
+        )
+        response = self.client.post(
+            reverse('ratings:item_delete', args=[self.bob_item.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+        self.bob_item.refresh_from_db()
+        self.assertTrue(self.bob_item.is_deleted)

@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import TestCase
 
 from ratings import services
@@ -16,6 +17,10 @@ class AppTestCase(TestCase):
         self.alice = User.objects.create_user('alice')
         self.bob = User.objects.create_user('bob')
         self.admin = User.objects.create_superuser('admin', 'admin@example.com')
+        self.content_admins, _ = Group.objects.get_or_create(
+            name=services.CONTENT_ADMIN_GROUP
+        )
+        self.alice.groups.add(self.content_admins)
         self.jaws = services.create_item(
             self.alice,
             self.movie,

@@ -24,6 +24,7 @@ from .models import (
 
 LEVENSHTEIN_MAJOR_THRESHOLD = 15
 TWO_PLACES = Decimal('0.01')
+CONTENT_ADMIN_GROUP = 'Content Admins'
 
 
 # ---------------------------------------------------------------------------
@@ -39,6 +40,20 @@ def _require_authenticated(user):
 def _ensure_owner(user, obj, owner_field):
     _require_authenticated(user)
     if getattr(obj, owner_field) != user and not user.is_superuser:
+        raise PermissionDenied
+
+
+def user_can_delete(user):
+    if not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'is_superuser', False):
+        return True
+    return user.groups.filter(name=CONTENT_ADMIN_GROUP).exists()
+
+
+def _require_content_admin(user):
+    _require_authenticated(user)
+    if not user_can_delete(user):
         raise PermissionDenied
 
 
@@ -447,7 +462,7 @@ def copy_rating_system(user, source):
 
 @transaction.atomic
 def soft_delete_rating_system(user, system):
-    _ensure_owner(user, system, 'owner')
+    _require_content_admin(user)
     if system.is_deleted:
         return system
 
@@ -648,7 +663,7 @@ def update_item(user, item, name, external_url=None, external_id=None):
 
 @transaction.atomic
 def soft_delete_item(user, item):
-    _ensure_owner(user, item, 'created_by')
+    _require_content_admin(user)
     if item.is_deleted:
         return item
     item.is_deleted = True
@@ -755,7 +770,7 @@ def _category_copy_summary(source, attribution_username):
 
 @transaction.atomic
 def soft_delete_category(user, category):
-    _ensure_owner(user, category, 'created_by')
+    _require_content_admin(user)
     if category.is_deleted:
         return category
 

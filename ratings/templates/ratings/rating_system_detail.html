@@ -14,6 +14,8 @@
   <div class="actions">
     {% if can_edit %}
       <a class="button" href="{% url 'ratings:rating_system_edit' system.pk %}">Edit</a>
+    {% endif %}
+    {% if can_delete %}
       <form method="post" action="{% url 'ratings:rating_system_delete' system.pk %}" onsubmit="return confirm('Delete this rating system? Every user with active ratings on it receives their own copy.');">
         {% csrf_token %}
         <button class="button danger" type="submit">Delete</button>

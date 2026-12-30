@@ -83,6 +83,8 @@
               </form>
               {% if row.can_edit %}
                 <a class="button small" href="{% url 'ratings:category_edit' row.category.pk %}">EDIT</a>
+              {% endif %}
+              {% if row.can_delete %}
                 <form method="post" action="{% url 'ratings:category_delete' row.category.pk %}" onsubmit="return confirm('Delete this category? Its ratings will be hidden until a superuser restores it.');">
                   {% csrf_token %}
                   <button class="button small danger" type="submit">DELETE</button>

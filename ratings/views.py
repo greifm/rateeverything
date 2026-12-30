@@ -335,6 +335,7 @@ def subject_detail(request, slug):
         )
     else:
         categories.sort(key=lambda category: (category.name.lower(), category.pk))
+    can_delete = services.user_can_delete(request.user)
     category_rows = [
         {
             'category': category,
@@ -343,6 +344,7 @@ def subject_detail(request, slug):
                 category.created_by_id == request.user.pk
                 or request.user.is_superuser
             ),
+            'can_delete': can_delete,
             'is_accepted': category.pk in accepted_ids,
         }
         for category in categories
@@ -451,6 +453,7 @@ def item_detail(request, pk):
                     category.created_by_id == request.user.pk
                     or request.user.is_superuser
                 ),
+                'can_delete_category': services.user_can_delete(request.user),
             }
         )
 
@@ -504,6 +507,7 @@ def item_detail(request, pk):
             and (
                 item.created_by_id == request.user.pk or request.user.is_superuser
             ),
+            'can_delete_item': services.user_can_delete(request.user),
         },
     )
 
@@ -940,6 +944,7 @@ def category_detail(request, pk):
             'is_primary': is_primary,
             'user_rating_systems': user_rating_systems,
             'can_edit': can_edit,
+            'can_delete': services.user_can_delete(request.user),
         },
     )
 
@@ -955,12 +960,14 @@ def rating_system_list(request):
         .select_related('owner')
         .order_by('name', 'pk')
     )
+    can_delete = services.user_can_delete(request.user)
     rows = [
         {
             'system': system,
             'version': system.current_version,
             'can_edit': request.user.is_authenticated
             and (system.owner_id == request.user.pk or request.user.is_superuser),
+            'can_delete': can_delete,
         }
         for system in systems
     ]
@@ -990,6 +997,7 @@ def rating_system_detail(request, pk):
             and (
                 system.owner_id == request.user.pk or request.user.is_superuser
             ),
+            'can_delete': services.user_can_delete(request.user),
         },
     )
 
