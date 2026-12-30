@@ -149,3 +149,8 @@ resolve the remaining ambiguities for the first release.
   Third-party data and services keep their own terms; in particular, TMDB use
   remains non-commercial unless a commercial agreement is in place, and
   OpenStreetMap search results retain their ODbL attribution.
+- Theme preference is stored in browser localStorage under
+  `rateeverything-theme` and defaults to dark. Light mode is CSS-only: light
+  background, sans-serif type, rounded cards, and a neon magenta/violet/teal
+  cyberpunk palette; 80s ASCII, pixel, scanline, typewriter, and terminal
+  decorations are hidden or disabled. The server does not track theme choice.
