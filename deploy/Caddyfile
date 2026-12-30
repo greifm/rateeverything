@@ -1,0 +1,25 @@
+{
+    admin off
+}
+
+{$RATEEVERYTHING_DOMAIN:rate.ymir.xyz} {
+    encode zstd gzip
+
+    header {
+        -Server
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "same-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+    }
+
+    handle_path /static/* {
+        root * /srv/static
+        file_server
+        header Cache-Control "public, max-age=604800"
+    }
+
+    handle {
+        reverse_proxy rateeverything-web:8000
+    }
+}

@@ -1,19 +1,23 @@
+name: rateeverything-dev
+
 services:
   db:
     image: postgres:16
+    container_name: rateeverything-dev-db
     environment:
-      POSTGRES_DB: rateeverything
-      POSTGRES_USER: rateeverything
-      POSTGRES_PASSWORD: rateeverything
+      POSTGRES_DB: ${POSTGRES_DB:-rateeverything}
+      POSTGRES_USER: ${POSTGRES_USER:-rateeverything}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U rateeverything -d rateeverything"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 10
 
 volumes:
   postgres_data:
+    name: rateeverything-dev-postgres-data
