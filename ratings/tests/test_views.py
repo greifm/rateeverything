@@ -43,6 +43,7 @@ class PublicViewTests(AppTestCase):
         self.assertContains(response, 'class="icon-sun"')
         self.assertContains(response, 'class="icon-moon"')
         self.assertContains(response, 'Switch to light mode')
+        self.assertContains(response, 'ratings/style.css?v=')
 
     def test_theme_toggle_view_sets_cookie_and_renders_light_theme(self):
         home_url = reverse('ratings:home')

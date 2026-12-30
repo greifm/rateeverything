@@ -1,4 +1,4 @@
-{% load static %}
+{% load static ratings_tags %}
 <!doctype html>
 <html lang="en" data-theme="{{ theme }}">
 <head>
@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}RateEverything{% endblock %}</title>
   <link rel="icon" href="{% static 'ratings/favicon.svg' %}" type="image/svg+xml">
-  <link rel="stylesheet" href="{% static 'ratings/style.css' %}">
+  <link rel="stylesheet" href="{% versioned_static 'ratings/style.css' %}">
 </head>
 <body>
   <header class="site-header">
