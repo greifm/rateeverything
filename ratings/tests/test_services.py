@@ -8,6 +8,7 @@ from django.utils import timezone
 from ratings import services
 from ratings.models import (
     AuditEvent,
+    Category,
     CategorySelection,
     Item,
     PrimaryCategory,
@@ -829,9 +830,14 @@ class CategorySelectionTests(AppTestCase):
         self.assertNotIn(
             self.story.pk, services.accepted_category_ids(self.bob, self.movie)
         )
-        self.assertEqual(
-            set(services.accepted_categories_for(self.bob, self.movie)), set()
+        accepted = list(
+            services.accepted_categories_for(self.bob, self.movie)
         )
+        self.assertEqual(len(accepted), 1)
+        self.assertEqual(accepted[0].name, 'Story')
+        self.assertNotEqual(accepted[0].pk, self.story.pk)
+        self.assertEqual(accepted[0].created_by, self.bob)
+        self.assertEqual(accepted[0].copied_from_username, 'alice')
 
 
 class ItemOrderingTests(AppTestCase):
@@ -1068,3 +1074,100 @@ class IncompleteItemTests(AppTestCase):
             services.create_incomplete_item(
                 self.bob, self.cafe, 'RUNYEH COFFEE', 'heathridge'
             )
+
+
+class CategoryDeletionCopyTests(AppTestCase):
+    def test_delete_category_copies_for_other_users_and_relinks(self):
+        services.accept_category(self.bob, self.story)
+        rating = services.create_rating(
+            self.bob, self.jaws, self.story, self.range_system, Decimal('70')
+        )
+        services.set_primary_category(self.bob, self.movie, self.story)
+        services.soft_delete_category(self.alice, self.story)
+        self.story.refresh_from_db()
+        self.assertTrue(self.story.is_deleted)
+        copy = Category.objects.get(
+            subject=self.movie,
+            name='Story',
+            created_by=self.bob,
+            is_deleted=False,
+        )
+        self.assertEqual(copy.copied_from_username, 'alice')
+        self.assertNotEqual(copy.pk, self.story.pk)
+        rating.refresh_from_db()
+        self.assertEqual(rating.category_id, copy.pk)
+        self.assertIn(
+            copy.pk, services.accepted_category_ids(self.bob, self.movie)
+        )
+        self.assertEqual(
+            services.get_primary_category(self.bob, self.movie), copy
+        )
+        self.assertFalse(
+            Category.objects.filter(
+                created_by=self.alice,
+                name='Story',
+                copied_from=self.story,
+                is_deleted=False,
+            ).exists()
+        )
+        rating_events = [
+            event
+            for event in services.public_user_events(self.bob)
+            if event.entity_type == 'rating'
+        ]
+        self.assertTrue(any(event.category_id == copy.pk for event in rating_events))
+
+    def test_delete_category_copies_for_each_other_user(self):
+        services.accept_category(self.bob, self.story)
+        services.create_rating(
+            self.bob, self.jaws, self.story, self.range_system, Decimal('70')
+        )
+        services.accept_category(self.admin, self.story)
+        services.create_rating(
+            self.admin, self.jaws, self.story, self.range_system, Decimal('60')
+        )
+        services.soft_delete_category(self.alice, self.story)
+        copies = Category.objects.filter(
+            subject=self.movie,
+            name='Story',
+            copied_from=self.story,
+            is_deleted=False,
+        )
+        self.assertEqual(
+            set(copies.values_list('created_by_id', flat=True)),
+            {self.bob.pk, self.admin.pk},
+        )
+        self.assertEqual(copies.count(), 2)
+        self.assertFalse(copies.filter(created_by=self.alice).exists())
+        bob_copy = copies.get(created_by=self.bob)
+        admin_copy = copies.get(created_by=self.admin)
+        self.assertEqual(bob_copy.copied_from_username, 'alice')
+        self.assertEqual(admin_copy.copied_from_username, 'alice')
+
+    def test_delete_category_relinks_soft_deleted_ratings_too(self):
+        other_item = services.create_item(
+            self.bob, self.movie, 'Other Film', 'https://example.com/other'
+        )
+        rating = services.create_rating(
+            self.bob,
+            other_item,
+            self.story,
+            self.range_system,
+            Decimal('50'),
+        )
+        services.soft_delete_rating(self.bob, rating)
+        services.accept_category(self.bob, self.story)
+        services.soft_delete_category(self.alice, self.story)
+        copy = Category.objects.get(
+            subject=self.movie,
+            name='Story',
+            created_by=self.bob,
+            is_deleted=False,
+        )
+        rating.refresh_from_db()
+        self.assertTrue(rating.is_deleted)
+        self.assertEqual(rating.category_id, copy.pk)
+
+    def test_delete_category_without_other_users_creates_no_copy(self):
+        services.soft_delete_category(self.alice, self.story)
+        self.assertFalse(Category.objects.filter(copied_from=self.story).exists())

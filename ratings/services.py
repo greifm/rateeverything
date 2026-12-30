@@ -732,11 +732,109 @@ def update_category(user, category, name, weight, description=''):
     return category
 
 
+def _clone_category(source, new_owner, attribution_username=''):
+    return Category.objects.create(
+        subject=source.subject,
+        name=source.name,
+        description=source.description,
+        weight=source.weight,
+        created_by=new_owner,
+        copied_from=source,
+        copied_from_username=attribution_username,
+    )
+
+
+def _category_copy_summary(source, attribution_username):
+    if attribution_username:
+        return (
+            f'Copied category "{source.name}" from {source.created_by.username} '
+            f'(reimplemented from {source.created_by.username})'
+        )
+    return f'Copied category "{source.name}"'
+
+
 @transaction.atomic
 def soft_delete_category(user, category):
     _ensure_owner(user, category, 'created_by')
     if category.is_deleted:
         return category
+
+    affected_user_ids = set(
+        CategorySelection.objects.filter(
+            category=category, is_deleted=False
+        )
+        .exclude(user_id=user.pk)
+        .values_list('user_id', flat=True)
+    )
+    affected_user_ids.update(
+        Rating.objects.filter(category=category, is_deleted=False)
+        .exclude(user_id=user.pk)
+        .values_list('user_id', flat=True)
+    )
+    affected_user_ids.update(
+        PrimaryCategory.objects.filter(
+            category=category, is_deleted=False
+        )
+        .exclude(user_id=user.pk)
+        .values_list('user_id', flat=True)
+    )
+    User = get_user_model()
+    for user_id in sorted(affected_user_ids):
+        owner = User.objects.get(pk=user_id)
+        attribution = _copy_attribution(category.created_by, owner)
+        copied = _clone_category(category, owner, attribution)
+
+        selection = CategorySelection.objects.filter(
+            user=owner, category=category, is_deleted=False
+        ).first()
+        if selection is not None:
+            selection.category = copied
+            selection.save(update_fields=['category', 'updated_at'])
+            AuditEvent.objects.filter(
+                entity_type=AuditEvent.EntityType.CATEGORY_SELECTION,
+                entity_id=selection.pk,
+            ).update(category=copied)
+        else:
+            CategorySelection.objects.create(user=owner, category=copied)
+
+        rating_ids = list(
+            Rating.objects.filter(user=owner, category=category).values_list(
+                'pk', flat=True
+            )
+        )
+        if rating_ids:
+            Rating.objects.filter(pk__in=rating_ids).update(category=copied)
+            AuditEvent.objects.filter(rating_id__in=rating_ids).update(
+                category=copied
+            )
+
+        primaries = list(
+            PrimaryCategory.objects.filter(
+                user=owner, category=category, is_deleted=False
+            )
+        )
+        for primary in primaries:
+            primary.category = copied
+            primary.save(update_fields=['category', 'updated_at'])
+            AuditEvent.objects.filter(
+                entity_type=AuditEvent.EntityType.PRIMARY_CATEGORY,
+                entity_id=primary.pk,
+            ).update(category=copied)
+
+        record_event(
+            actor=user,
+            action=AuditEvent.Action.COPY,
+            entity_type=AuditEvent.EntityType.CATEGORY,
+            entity_id=copied.pk,
+            summary=_category_copy_summary(category, attribution),
+            details={
+                'source_category': category.pk,
+                'source_owner': category.created_by.username,
+                'for_user': owner.username,
+            },
+            category=copied,
+        )
+
     category.is_deleted = True
     category.save(update_fields=['is_deleted', 'updated_at'])
     record_event(
@@ -756,29 +854,14 @@ def copy_category(user, source):
         raise ValidationError('That category has been deleted.')
     attribution = _copy_attribution(source.created_by, user)
     with transaction.atomic():
-        copied = Category.objects.create(
-            subject=source.subject,
-            name=source.name,
-            description=source.description,
-            weight=source.weight,
-            created_by=user,
-            copied_from=source,
-            copied_from_username=attribution,
-        )
+        copied = _clone_category(source, user, attribution)
         CategorySelection.objects.create(user=user, category=copied)
-        if attribution:
-            summary = (
-                f'Copied category "{source.name}" from {source.created_by.username} '
-                f'(reimplemented from {source.created_by.username})'
-            )
-        else:
-            summary = f'Copied category "{source.name}"'
         record_event(
             actor=user,
             action=AuditEvent.Action.COPY,
             entity_type=AuditEvent.EntityType.CATEGORY,
             entity_id=copied.pk,
-            summary=summary,
+            summary=_category_copy_summary(source, attribution),
             details={
                 'source_category': source.pk,
                 'source_owner': source.created_by.username,
