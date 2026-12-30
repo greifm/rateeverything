@@ -64,7 +64,6 @@
           <thead>
             <tr>
               <th>Category</th>
-              <th>Average</th>
               <th>Your rating</th>
               <th>Actions</th>
             </tr>
@@ -80,7 +79,6 @@
                   {% endif %}
                   <br><span class="meta">by {{ row.category.created_by.username }} · {{ row.count }} rating{{ row.count|pluralize }}</span>
                 </td>
-                <td>{% if row.average is not None %}{{ row.average|percent }}{% else %}—{% endif %}</td>
                 <td>
                   {% if row.user_rating %}
                     <strong>{{ row.user_rating.score }}/{{ row.user_rating.max_value }}</strong>
