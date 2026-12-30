@@ -3,3 +3,4 @@ django-countries==9.1.0
 django-environ==0.14.0
 psycopg[binary]==3.3.11
 gunicorn>=23.0,<25
+whitenoise>=6.9,<7

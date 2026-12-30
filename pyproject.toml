@@ -10,4 +10,5 @@ dependencies = [
     "psycopg[binary]>=3.3",
     "django-environ>=0.14",
     "django-countries>=8",
+    "whitenoise>=6.9,<7",
 ]
