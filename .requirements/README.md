@@ -33,6 +33,7 @@ each subject aligns with one publicly accessible external database.
 | NFR-3 | **Extensibility.** Adding a subject must not require redesigning rating, category, system, version, or history storage. |
 | NFR-4 | **Public read access.** Reading public content requires no account. |
 | NFR-5 | **Bounded listings.** Collection pages paginate after a configured maximum (default 20 entries); embedded previews and subject sections have explicit maxima; and the item-page add-to-list and list add-item pickers are capped or searchable with bounded results. Pager links preserve sort, filter, and search parameters. Rating-system versions contain at most 100 ranges. |
+| NFR-6 | **Security, accessibility, and mobile use.** Production runs behind an HTTPS reverse proxy with secure cookies/HSTS, CSRF protection, a nonce-based CSP, auth throttling, allowlisted external images, signed provider-result selections, and superuser-only private admin data. Public pages provide keyboard focus, skip navigation, labeled tables/forms, responsive layouts, and reduced-motion support. |
 
 ## Excluded from the first release
 

@@ -125,7 +125,7 @@ resolve the remaining ambiguities for the first release.
   subject with the most active ratings across its items, then item count, then
   name. The home page also shows top 5 items per subject (top-rated overall),
   community counts, recently active items, and the 15 most recent public events;
-  the recent-changes feed refreshes every 20 seconds.
+  the recent-changes feed refreshes every 20 seconds with a pause control.
 - The home page's four count boxes (items, ratings, lists, users) sit at the
   bottom and link to `/summary/` at the `#items`, `#ratings`, `#lists`, and
   `#users` anchors. The summary page shows per-subject item/category/rating
@@ -163,6 +163,46 @@ resolve the remaining ambiguities for the first release.
 - Rating-system versions are limited to a maximum of 100 ranges each;
   the service and formset reject larger submissions.
 
+## Security and deployment
+
+- Production runs the Django app under Gunicorn behind Caddy. The web container
+  trusts forwarded HTTPS/auth-client headers only when `TRUST_PROXY_HEADERS` is
+  enabled. The database is on a private Docker network and is never published
+  in the deployment stack. Container, network, and volume names are prefixed
+  with `rateeverything`.
+- The default deployment hostname is `rate.ymir.xyz` and is configurable via
+  environment variables along with its allowed hosts and trusted CSRF origin.
+  Caddy owns public ports 80/443 by default and can be pointed at different
+  ports when another proxy already owns them.
+- Production defaults enable HTTPS redirects, secure session/CSRF cookies,
+  HSTS, clickjacking protection, nosniff, a same-origin referrer policy, and a
+  nonce-based Content Security Policy. The Django admin has a compatible
+  inline-script CSP and private auth/subject administration is superuser-only.
+  The admin does not implement MFA, so deployments should restrict `/admin/` at
+  the edge proxy, VPN, or firewall.
+- Search provider results submitted from the search page are protected by
+  short-lived signed tokens. Item image URLs must use HTTPS on an allowlisted
+  host. Failed login and registration attempts are throttled per IP/account,
+  with a shared file cache configured in deployment so Gunicorn workers share
+  counters.
+- Soft-deleting a subject hides its items and categories from direct URLs and
+  rating writes. Soft-deleting a list hides the list's history events. Inactive
+  users' public profiles and history return 404. `seed_uat` refuses to run
+  unless `DEBUG=True` and a non-default `UAT_PASSWORD` is supplied.
+
+## Accessibility and responsiveness
+
+- Layouts are responsive down to narrow phone widths. The header becomes a
+  compact stacked bar, the primary navigation scrolls horizontally, wide data
+  tables become keyboard-focusable scroll regions, and the page uses a single
+  content column.
+- Public pages include a skip link, visible `:focus-visible` outlines, labeled
+  breadcrumbs and pagination regions, table captions and scoped headers, linked
+  form help/errors, fieldset grouping for range rows, live status announcements
+  for dynamic controls, and a reduced-motion media query.
+- The light theme uses an opaque light background and an accessible blue/white
+  palette rather than relying on the tinted dark background.
+
 ## Location, history, and delivery
 
 - User country uses a country choice field; state is optional free text. Both
@@ -177,8 +217,9 @@ resolve the remaining ambiguities for the first release.
 - Content records (items, categories, systems, versions, bands, ratings, and
   primary selections) are read-only in the Django admin, with a restore action
   for soft-deleted rows. Content changes go through the public app's audited
-  services so history and versioning cannot be bypassed. Subjects and private
-  user profiles remain admin-editable; the superuser adds future subjects there.
+  services so history and versioning cannot be bypassed. Only superusers can
+  access subject and private-profile administration; subject soft-deletion is
+  read-only in admin and restores use the audited admin action.
 - Django's built-in admin is the only reporting/moderation surface; there are
   no report/flag tools. Reviews/comments and notifications are not built.
 - The first release is web-only. No API or mobile client.
@@ -190,14 +231,16 @@ resolve the remaining ambiguities for the first release.
   (`light` or `dark`, default `dark`) and toggled by a no-JS POST form in the
   nav whose button uses minimalist sun/moon SVG icons. The server renders
   `data-theme` on `<html>` from the cookie, so there is no flash or
-  localStorage dependency. Light mode is CSS-only: light background,
-  sans-serif type, rounded cards, and a neon magenta/violet/teal cyberpunk
-  palette; 80s ASCII, pixel, scanline, typewriter, and terminal decorations
-  are hidden or disabled.
+  localStorage dependency. The default dark theme is an early-2000s
+  green/black portal with square beveled boxes, title bars, pixel and
+  monospace accents, and Verdana/Trebuchet typography. Light mode is a
+  separate blue/white early-2000s desktop portal with underlined links; the
+  ASCII banner, pixel logo, and terminal-only accents are hidden.
 - A local `seed_uat` management command prepares repeatable UAT data. It makes
   at most one TMDB search and one Nominatim search per run (with bundled fallback
   items and an `--offline` flag) and creates the `uat_alice`, `uat_bob`,
-  `uat_carol`, and `uat_superuser` accounts using `UAT_PASSWORD`
-  (default `UAT-Password-2026!`). UAT categories, systems, ratings, lists,
-  primary choices, one incomplete cafe, and one soft-deleted item are created;
-  existing records are reused on subsequent runs.
+  `uat_carol`, and `uat_superuser` accounts using `UAT_PASSWORD`. The password
+  is required, must be at least 12 characters, and must not be the retired
+  default. The command refuses to run when `DEBUG=False`. UAT categories,
+  systems, ratings, lists, primary choices, one incomplete cafe, and one
+  soft-deleted item are created; existing records are reused on later runs.

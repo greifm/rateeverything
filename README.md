@@ -11,6 +11,7 @@ Product requirements and build assumptions live in
 - Django 6.1
 - PostgreSQL 16
 - [uv](https://docs.astral.sh/uv/) for dependency management
+- Gunicorn, Caddy, and Docker Compose for deployment
 
 ## What is included
 
@@ -61,9 +62,9 @@ Product requirements and build assumptions live in
   top lists across all users, per subject, and for each user.
 - A home dashboard with community stats, hottest items and hottest subject by
   active-rating engagement, top 5 items per subject, recently active items, and
-  a recent-changes feed that refreshes automatically. The four stat boxes at the
-  bottom of the home page link to a full site summary page at `/summary/`,
-  broken into items, ratings, lists, and users sections.
+  a recent-changes feed that refreshes every 20 seconds with a pause control.
+  The four stat boxes at the bottom of the home page link to a full site summary
+  page at `/summary/`, broken into items, ratings, lists, and users sections.
 - Public profiles with rating/item/list stats, automatic top lists per subject
   (user rating, average, difference), recent ratings, recent activity, and
   their lists.
@@ -82,11 +83,27 @@ Product requirements and build assumptions live in
   superuser restore through the Django admin.
 - Standard Django login/register/logout with no email integration, and a
   private profile country/state.
-- Dark mode is the default 80s terminal theme. A minimalist sun/moon icon in the
-  nav submits a POST toggle that stores the choice in a `rateeverything_theme`
-  cookie for a year. Light mode is a modern cyberpunk theme (sans-serif,
-  rounded neon cards) and hides the ASCII banner, pixel logo, scanlines,
-  typewriter effect, and terminal decorations via CSS.
+- Two CSS themes: the default is a dark green/black early-2000s portal with
+  terminal accents (pixel logo, monospace status), and the light theme is a
+  classic blue-and-white 2000s desktop portal. Both use square beveled panels,
+  title bars, underlined links, and Verdana/Trebuchet typography. A minimalist
+  sun/moon icon in the nav submits a POST toggle that stores the choice in a
+  `rateeverything_theme` cookie for a year. Light mode hides the ASCII banner,
+  pixel logo, and terminal-only decorations.
+- Responsive layout: the header reflows into a compact mobile bar, long
+  navigation and data tables scroll horizontally inside accessible regions,
+  controls get larger touch targets, and content drops to one column on narrow
+  screens. `site.js` checks viewport and table widths dynamically.
+- Security hardening: production HTTPS/cookie/HSTS settings, a nonce-based
+  Content Security Policy, CSRF protection, login/registration throttling,
+  configurable trusted-proxy headers, HTTPS image-host allowlisting, and
+  signed provider-result selection tokens. Admin access to private profiles
+  and subject maintenance is superuser-only; restrict `/admin/` at the edge
+  proxy or VPN if the deployment is public.
+- Accessibility: skip link, visible focus rings, landmarks and labeled
+  breadcrumbs/pagination, table captions and scoped headers, associated form
+  help/errors, fieldset grouping for range rows, live status announcements for
+  dynamic controls, and reduced-motion support.
 
 ## Getting started
 
@@ -115,6 +132,10 @@ Product requirements and build assumptions live in
    search, also set `TMDB_API_KEY` to a TMDB API key. Cafe search works out of
    the box with the default `NOMINATIM_USER_AGENT`, but set it to include your
    contact details as Nominatim requires.
+
+   If you use the bundled local PostgreSQL container, choose a local database
+   password and use the same value in `DATABASE_URL` and `POSTGRES_PASSWORD`.
+   The bundled database is bound to `127.0.0.1` only.
 
 3. Start PostgreSQL:
 
@@ -158,13 +179,33 @@ Product requirements and build assumptions live in
 | `NOMINATIM_USER_AGENT` | Identifying User-Agent for OpenStreetMap Nominatim cafe search. |
 | `PROVIDER_SEARCH_LIMIT` | Maximum results returned per search (default 8). |
 | `PROVIDER_TIMEOUT` | External provider request timeout in seconds (default 5). |
-| `PROVIDER_THROTTLE_SECONDS` | Minimum seconds between cafe searches (default 1). |
+| `PROVIDER_THROTTLE_SECONDS` | Minimum seconds between searches per user (default 1). |
+| `PROVIDER_MAX_RESPONSE_BYTES` | Maximum provider response size in bytes (default 1000000). |
+| `INCOMPLETE_ITEM_THROTTLE_SECONDS` | Minimum seconds between incomplete-item creations per user (default 2). |
+| `CSRF_TRUSTED_ORIGINS` | Comma-separated trusted HTTPS origins for CSRF checks. |
+| `TRUST_PROXY_HEADERS` | Trust `X-Forwarded-*` headers from the deployment proxy (default `False`). |
+| `SECURE_SSL_REDIRECT` | Redirect HTTP to HTTPS; defaults to `True` when `DEBUG=False`. |
+| `SESSION_COOKIE_SECURE` | Secure-only session cookie; defaults to `True` when `DEBUG=False`. |
+| `CSRF_COOKIE_SECURE` | Secure-only CSRF cookie; defaults to `True` when `DEBUG=False`. |
+| `CSRF_COOKIE_HTTPONLY` | Prevent JavaScript from reading the CSRF cookie (default `True`). |
+| `SECURE_HSTS_SECONDS` | HSTS max-age; defaults to one year when `DEBUG=False`. |
+| `SECURE_HSTS_INCLUDE_SUBDOMAINS` | Include subdomains in HSTS (default `False`; enable only if all subdomains are HTTPS). |
+| `SECURE_HSTS_PRELOAD` | Enable HSTS preload (default `False`; optional and difficult to undo). |
+| `CSP_IMG_SRC` | Comma-separated image sources allowed by CSP; `'self'` is always added. |
+| `IMAGE_HOST_ALLOWLIST` | Comma-separated hosts allowed for item image URLs (default `image.tmdb.org`). |
+| `LOGIN_RATE_LIMIT_ATTEMPTS` | Failed auth attempts allowed per IP+username+flow (default 10). |
+| `LOGIN_RATE_LIMIT_IP_ATTEMPTS` | Failed logins and registration attempts allowed per IP (default 30). |
+| `LOGIN_RATE_LIMIT_WINDOW` | Auth throttling window in seconds (default 900). |
+| `CACHE_DIR` | Shared file-cache directory for multi-worker auth throttling; in-memory when empty. |
+| `EMAIL_BACKEND` | Django mail backend; defaults to SMTP, though the app sends no email. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Local Docker PostgreSQL settings; the password must match `DATABASE_URL`. |
 | `LIST_PAGE_SIZE` | Entries per collection page before pagination (default 20). |
 | `LIST_PREVIEW_LIMIT` | Maximum rows shown in embedded previews (default 10). |
 | `SUBJECT_DISPLAY_LIMIT` | Maximum subjects in nav, home, summary, and top sections (default 20). |
 | `FORM_OPTION_LIMIT` | Maximum options in the item-page list picker (default 50). |
 
 `.env` is gitignored; `.env.example` documents the expected variables.
+Production deployment variables are documented in `deploy/env.example`.
 
 ## Common commands
 
@@ -174,7 +215,7 @@ uv run python manage.py test
 uv run python manage.py makemigrations
 uv run python manage.py migrate
 uv run python manage.py runserver
-uv run python manage.py seed_uat
+UAT_PASSWORD='choose-a-strong-password' uv run python manage.py seed_uat
 ```
 
 Run the test suite:
@@ -183,12 +224,45 @@ Run the test suite:
 uv run python manage.py test ratings
 ```
 
-## UAT seed harness
+## Production deployment
 
-Populate the local database with a UAT dataset:
+The `deploy/` directory contains a self-contained Docker Compose deployment:
+
+- `Dockerfile` and `entrypoint.sh`: Gunicorn app container; migrations and
+  static collection run at startup.
+- `compose.yaml`: uniquely named Caddy, app, and PostgreSQL containers, volumes,
+  and networks. Only Caddy is published; PostgreSQL is on a private internal
+  network.
+- `Caddyfile`: automatic HTTPS reverse proxy for the configured domain, plus
+  static-file serving from a shared volume.
+- `env.example`: production environment template.
 
 ```bash
-uv run python manage.py seed_uat
+cp deploy/env.example deploy/.env
+# edit deploy/.env and replace the secret, database password, and hostname
+cd deploy
+docker compose up -d --build
+```
+
+The default hostname is `rate.ymir.xyz`, and Caddy publishes ports 80/443. Set
+`RATEEVERYTHING_DOMAIN`, `ALLOWED_HOSTS`, and `CSRF_TRUSTED_ORIGINS` together
+when using another hostname. If another proxy already owns 80/443, override the
+port variables or route the host through that proxy. See
+[`deploy/README.md`](deploy/README.md) for exact steps.
+
+After the stack is running, validate the production security configuration:
+
+```bash
+cd deploy
+docker compose exec rateeverything-web python manage.py check --deploy
+```
+
+## UAT seed harness
+
+Populate a local database (with `DEBUG=True`) with a UAT dataset:
+
+```bash
+UAT_PASSWORD='choose-a-strong-password' uv run python manage.py seed_uat
 ```
 
 - Makes at most **one TMDB search and one Nominatim search per run** and reuses
@@ -196,9 +270,11 @@ uv run python manage.py seed_uat
   unavailable, bundled sample items are used. Pass `--offline` to skip external
   calls entirely.
 - Creates UAT accounts: `uat_alice` (member of `Content Admins`), `uat_bob`,
-  `uat_carol`, and `uat_superuser` (superuser). The password defaults to
-  `UAT-Password-2026!` and can be overridden with the `UAT_PASSWORD` environment
-  variable. Change or remove these accounts before exposing the site.
+  `uat_carol`, and `uat_superuser` (superuser). `UAT_PASSWORD` is required, must
+  be at least 12 characters, and must not be the retired default password. The
+  command refuses to run when `DEBUG=False`. Rerun with a new `UAT_PASSWORD` to
+  rotate existing UAT accounts. Change or remove these accounts before exposing
+  the site.
 - Seeds six shared categories, four rating systems with version history, 28
   ratings, primary-category choices, three lists, an incomplete cafe
   (`Runyeh Coffee, Heathridge`), and a soft-deleted item (`UAT Archived Film`)
